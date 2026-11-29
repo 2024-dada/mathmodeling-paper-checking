@@ -1,5 +1,5 @@
-import * as E from "./engine.js?v=score6";
-import { pdfToText } from "./pdftext.js?v=score6";
+import * as E from "./engine.js?v=score7";
+import { pdfToText } from "./pdftext.js?v=score7";
 import { reportPdf } from "./reportpdf.js";
 import { docxToText } from "./docxtext.js";
 
@@ -540,8 +540,8 @@ function paperCard(r, k) {
   </section>`;
 }
 function languageScorePanel(quality) {
-  if(!quality)return '<p class="hint">本次没有语言评分；历史记录不会补造分数。</p>';
-  return '<section class="paper-audits"><h4>语言质量 · '+(quality.total==null?'全文总分暂不可用':esc(quality.total)+' / 100')+'</h4><p>'+esc(quality.coverage.label)+'</p><dl class="summary-grid">'+quality.dimensions.map(d=>'<div><dt>'+esc(d.label)+' · 权重 '+d.weight+'%</dt><dd>'+(d.score==null?'暂不可评':d.score+' / 100')+'</dd><p>'+esc(d.reason)+'</p>'+(d.quote?'<blockquote>'+esc(d.quote)+'</blockquote>':'')+'</div>').join('')+'</dl><p class="hint">'+esc(quality.notice)+'</p></section>';
+  if(!quality)return '';
+  return '<section class="paper-audits"><h4>语言综合分：'+(quality.total==null?'暂不可评':esc(quality.total)+' / 100')+'</h4><p class="hint">'+esc(quality.total==null?quality.coverage.label:'综合考虑清晰度、学术表达、严谨性与流畅度的模型估评，不代表研究正确性。')+'</p></section>';
 }
 function writingPanel(summary) {
   if (!summary) return "";
@@ -633,7 +633,7 @@ function pdfBlocks(r) {
   r.docs.forEach((doc, i) => {
     const d = r.dup[i], f = r.dfn[i];
     const quality=r.writing?.[i]?.quality;
-    if(quality){blocks.push({heading:true,text:'语言质量 · '+(quality.total==null?'全文总分暂不可用':quality.total+' / 100')},{text:quality.coverage.label});quality.dimensions.forEach(x=>blocks.push({text:x.label+'（权重 '+x.weight+'%）：'+(x.score==null?'暂不可评':x.score+'/100')+'；'+x.reason+(x.quote?'\n依据：'+x.quote:'')}));blocks.push({text:quality.notice});}
+    if(quality){blocks.push({heading:true,text:'语言质量 · '+(quality.total==null?'全文总分暂不可用':quality.total+' / 100')},{text:quality.coverage.label});blocks.push({text:quality.notice});}
     blocks.push({ heading: true, text: `${i + 1}. ${doc.name}` }, { text: `${doc.nWords} 词 / ${doc.sentences.length} 句` });
     if (d) {
       blocks.push({ text: `总重复率 ${pct(d.total)}；逐字 ${pct(d.exact)}；改写 ${pct(d.paraphrase)}；赛题引用 ${pct(d.excluded)}` });

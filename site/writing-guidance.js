@@ -1,8 +1,8 @@
-import { normalizeLanguageIssue, isExternalEvidenceRequest, isFormatPreference } from "./writing-quality.js?v=score6";
-import { ACADEMIC_STYLE_RULES, academicStylePrompt, issueNecessity } from "./writing-style.js?v=score6";
-import { buildWritingContext, guidanceDisposition, checkAbbreviationIssue, checkCitationStyleIssue, checkDateClaim, calendarDatesIn, forcedDefinitionDeletion } from "./writing-context.js?v=score6";
+import { normalizeLanguageIssue, isExternalEvidenceRequest, isFormatPreference } from "./writing-quality.js?v=score7";
+import { ACADEMIC_STYLE_RULES, academicStylePrompt, issueNecessity } from "./writing-style.js?v=score7";
+import { buildWritingContext, guidanceDisposition, checkAbbreviationIssue, checkCitationStyleIssue, checkDateClaim, calendarDatesIn, forcedDefinitionDeletion } from "./writing-context.js?v=score7";
 
-import { evaluateWritingScore, readingCoverage, reasoningReview } from './writing-score.js?v=score6';
+import { evaluateWritingScore, readingCoverage, reasoningReview } from './writing-score.js?v=score7';
 
 const GLOBAL_RULES = [
   '保留所有独立信息、事实、数据、单位、公式、变量、模型假设、引用、标签与结论方向；不补造数据、文献、经历、实现细节或实验。',
@@ -163,7 +163,7 @@ export async function generateWritingGuidance(doc, client, resources, {locateQuo
     '> 使用方法：复制本提示词并另附同一版本的论文全文或 LaTeX 源码，交给编辑模型执行。当前生成的是指导，不是改稿结果。', '',
     ...(rejected ? ['## 引用校验说明', '模型另有 '+rejected+' 条问题引用未定位到论文原文，已排除这些问题项及其修改指令；下面仅列出 '+issues.length+' 条可定位问题。未定位不代表论文没有问题，请结合完整原文复核。无需仅为这些排除项反复运行检测。', ''] : []),
     ...(contextRejected ? ['## 上下文校验说明', '已排除 '+contextRejected+' 条与原文已提供的章节、日期或文献信息冲突的建议，并清理相关执行步骤；找到引用不代表其问题判断正确。', ''] : []),
-    '## 读取覆盖与语言估评', readingCoverage(doc).label, quality.total===null?'全文总分暂不可用：读取覆盖或分项依据不足。':'语言综合估评：'+quality.total+'/100。', ...quality.dimensions.map(d=>d.label+'：'+(d.score===null?'暂不可评':d.score+'/100')+'；'+d.reason),quality.notice,'',
+    '## 读取覆盖与语言估评', readingCoverage(doc).label, quality.total===null?'全文总分暂不可用：读取覆盖或分项依据不足。':'语言综合估评：'+quality.total+'/100。', quality.notice,'',
     '## 任务与原文概况', profile, '请依照以下指导润色所附论文，先读取全文再处理。保持原文语言，未明确要求时不翻译、不改变篇幅目标。', '',
     '## 学术表达目标与文体适配', ...ACADEMIC_STYLE_RULES.map((s,i)=>(i+1)+'. '+s), '',
     '## 学术信息保护与冲突处理', ...GLOBAL_RULES.map((s,i) => (i+1)+'. '+s), '',
