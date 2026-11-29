@@ -1,5 +1,5 @@
-import * as E from "./engine.js?v=evidence10";
-import { pdfToText } from "./pdftext.js?v=evidence10";
+import * as E from "./engine.js?v=scope11";
+import { pdfToText } from "./pdftext.js?v=scope11";
 import { reportPdf } from "./reportpdf.js";
 import { docxToText } from "./docxtext.js";
 

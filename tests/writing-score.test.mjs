@@ -72,3 +72,19 @@ test('invented evidence IDs are rejected with an actionable specific reason',asy
 test('technical interval interpretation and assumption references require author review',()=>{
  assert.equal(reasoningReview({problem:'Assumption 4 的引用指向错误，应核对假设编号。'}),true);assert.equal(reasoningReview({problem:'Bayesian context requires credible intervals instead of confidence intervals.'}),true);
 });
+
+import {isNonLanguageScoreReason} from '../site/writing-score.js';
+test('praising scientific wording does not become a technical deduction',()=>{
+ for(const reason of ['没有把相关性写成因果，限定语使用准确。','模型描述中的主体和动作清楚。','公式前后的说明语句衔接自然。','未将提取错误计入语言分。','未发现因果混淆，措辞与条件对应明确。'])assert.equal(isNonLanguageScoreReason(reason),false,reason);
+});
+test('affirmative technical deductions remain excluded',()=>{
+ for(const reason of ['公式推导错误，影响清晰度。','参数顺序错误，需要改为另一种模型。','模型假设不合理，应当扣分。','因果推断不成立。','水印导致句子不清。'])assert.equal(isNonLanguageScoreReason(reason),true,reason);
+});
+test('a negative technical deduction preserves its original reason for audit',async()=>{
+ const r=scoringReply();r.quality.clarity.reason='公式推导错误，导致论述结果不正确。';
+ const result=await independentWritingScore(richDoc,{chatMessagesJSON:async()=>r},locate);assert.equal(result.total,null);assert.ok(result.validationErrors.some(e=>e.code==='non-language'&&e.detail===r.quality.clarity.reason));
+});
+test('positive causal-expression assessment can receive a language score',async()=>{
+ const r=scoringReply();r.quality.clarity.reason='没有把相关性写成因果，句子主语与研究动作明确。';
+ const result=await independentWritingScore(richDoc,{chatMessagesJSON:async()=>r},locate);assert.equal(result.total,85);
+});

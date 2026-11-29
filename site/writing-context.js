@@ -1,4 +1,4 @@
-import { extractTermDefinitions, preferChineseTerms } from "./writing-quality.js?v=evidence10";
+import { extractTermDefinitions, preferChineseTerms } from "./writing-quality.js?v=scope11";
 
 export function calendarDatesIn(text) {
   return [...text.matchAll(/\b(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})\b/g)].map(m=>{

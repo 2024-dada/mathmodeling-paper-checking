@@ -46,6 +46,14 @@ const SCORE_SYSTEM = '只评价所给正文片段的语言质量，返回JSON，
 export function scoreEvidenceCatalog(samples) {
   return samples.flatMap(sample=>sample.text.split('\n').filter(text=>text.trim().length>=20).map((text,i)=>({id:'S'+sample.id+'E'+(i+1),sampleId:sample.id,text})));
 }
+export function isNonLanguageScoreReason(text) {
+  return String(text).split(/[。；;，,\n]/).some(clause=>{
+    const c=clause.trim();
+    if(/^(?:不评价|不评判|不判断|不涉及|不以|未以|未把|没有把|未将|不将|并未将|未因|不因)/.test(c))return false;
+    if(/(?:不存在|没有|未发现|未见).{0,15}(?:因果误用|因果混淆|模型错误|公式错误)/.test(c))return false;
+    return /(?:公式推导|参数顺序|求和(?:上下限|上限|下限|范围)|模型正确性|模型假设|统计检验|文献真实性|图表编号).{0,18}(?:错误|有误|不正确|不成立|不合理|不一致|不足|缺少|缺失|扣分)|(?:错误|有误|扣分|缺少|缺失).{0,18}(?:公式推导|参数顺序|求和(?:上限|下限)|模型假设|统计检验|文献来源)|(?:因果推断|因果关系).{0,8}(?:不成立|缺乏证据)|(?:水印|提取错误|解码失败|漏读页面).{0,12}(?:导致|影响|扣分|错误|不清)|(?:formula derivation|summation bounds|model assumptions|statistical test).{0,25}(?:incorrect|invalid|wrong|missing)/i.test(c);
+  });
+}
 export async function independentWritingScore(doc,client,locate) {
   const samples=scoringSamples(doc.sourceText??doc.text??''),catalog=scoreEvidenceCatalog(samples);
   const unavailable=(code,reason)=>({...evaluateWritingScore(null,doc,locate),version:3,validationErrors:[{code,message:reason}],samples:samples.map(s=>s.id),unavailableReason:reason});
@@ -54,7 +62,7 @@ export async function independentWritingScore(doc,client,locate) {
   try {response=await client.chatMessagesJSON([{role:'system',content:SCORE_SYSTEM},{role:'user',content:JSON.stringify({task:'独立语言质量估评',rubricVersion:3,samples,evidenceCatalog:catalog})}]);}
   catch(e){return unavailable('request-failed','独立语言评分请求失败：'+String(e.message||e));}
   const errors=[],normalized={};
-  const nonLanguage=text=>reasoningReview({problem:text})||/求和|参数顺序|假设依据|模型正确|图表编号|文献真实|水印|提取错误/.test(text);
+  const nonLanguage=isNonLanguageScoreReason;
   for(const [id,label] of WRITING_DIMENSIONS){
     const d=response?.quality?.[id];
     if(!d||typeof d.reason!=='string'||!d.reason.trim()){errors.push({code:'missing-dimension',dimension:id,message:label+'：模型未返回完整分项。'});continue;}
@@ -63,7 +71,7 @@ export async function independentWritingScore(doc,client,locate) {
     const refs=Array.isArray(d.evidenceIds)?d.evidenceIds.map(x=>catalog.find(e=>e.id===x)).filter(Boolean):[];
     const quote=refs[0]?.text||(typeof d.quote==='string'&&samples.some(sample=>locate(sample.text,d.quote))?d.quote:null);
     if(!quote){errors.push({code:'unlocated-evidence',dimension:id,message:label+'：原文依据ID缺失或无法定位。'});continue;}
-    if(nonLanguage(d.reason)){errors.push({code:'non-language',dimension:id,message:label+'：评分混入模型、公式或提取问题。'});continue;}
+    if(nonLanguage(d.reason)){errors.push({code:'non-language',dimension:id,message:label+'：评分理由疑似将技术或提取问题计入语言评价。',detail:d.reason});continue;}
     normalized[id]={score:number,reason:d.reason,quote};
   }
   const score=evaluateWritingScore(normalized,doc,locate);
