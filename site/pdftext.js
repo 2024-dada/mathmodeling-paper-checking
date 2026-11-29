@@ -82,7 +82,7 @@ export async function pdfToText(pdfjs,data,onLayout=()=>{}) {
       const page=await doc.getPage(p),tc=await page.getTextContent();
       const width=page.getViewport({scale:1}).width;
       const out=extractPageText(tc.items,width);
-      pages.push(out.text);layout.push({page:p,columns:out.columns});page.cleanup();
+      pages.push(out.text);layout.push({page:p,columns:out.columns,characters:out.text.replace(/\s/g,'').length});page.cleanup();
     }
     onLayout({format:'pdf',readingOrder:'column-aware',pages:layout,visualVerified:false});
     return pages.join('\n\f\n');

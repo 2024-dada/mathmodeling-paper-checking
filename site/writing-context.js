@@ -1,4 +1,4 @@
-import { extractTermDefinitions, preferChineseTerms } from "./writing-quality.js?v=restraint5";
+import { extractTermDefinitions, preferChineseTerms } from "./writing-quality.js?v=score6";
 
 export function calendarDatesIn(text) {
   return [...text.matchAll(/\b(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})\b/g)].map(m=>{
@@ -50,7 +50,7 @@ export function buildWritingContext(doc,{now=new Date(),timeZone}={}) {
       doi:/\b10\.\d{4,9}\//.test(flat),url:/https?:\/\//.test(flat)};
     ref.basicFieldsPresent=ref.present.year&&ref.present.source&&(ref.type==='J'?ref.present.pages:ref.type==='N'?ref.present.date:false);
   }
-  const abstract=source.match(/(?:摘要|Abstract)\s*[:：]([\s\S]*?)(?:关键词|Keywords?)\s*[:：]/i)?.[1].trim()||'';
+  const abstract=source.match(/(?:^|\n)\s*(?:摘要|Abstract|Summary)\s*(?:[:：]|\n)([\s\S]*?)(?:关键词|Key\s*words?)\s*[:：]/i)?.[1].trim()||'';
   const firstSection=body.findIndex(s=>/^\d{1,2}(?:\.\d+)*\s+\S|^[一二三四五六七八九十]+[、．.]\s*\S|^(?:引言|Introduction)$/i.test(s));
   const keywordLine=body.findIndex(s=>/^(?:关键词|Keywords?)\s*[:：]/i.test(s));
   const bodyText=(firstSection>=0?body.slice(firstSection):keywordLine>=0?body.slice(keywordLine+1):abstract?[]:body).join('\n');

@@ -1,5 +1,5 @@
-import * as E from "./engine.js?v=restraint5";
-import { pdfToText } from "./pdftext.js?v=academic-style3";
+import * as E from "./engine.js?v=score6";
+import { pdfToText } from "./pdftext.js?v=score6";
 import { reportPdf } from "./reportpdf.js";
 import { docxToText } from "./docxtext.js";
 
@@ -539,10 +539,14 @@ function paperCard(r, k) {
       <div class="pane" data-p="full"><div class="legend"><span><i style="background:rgba(255,60,142,.6)"></i>逐字重复</span><span><i style="background:rgba(255,176,0,.55)"></i>改写相似</span><span><i style="background:rgba(143,92,255,.5)"></i>赛题原文</span></div><div class="fulltext">${highlightDup(doc.text, d.spans)}</div></div>` : ""}
   </section>`;
 }
+function languageScorePanel(quality) {
+  if(!quality)return '<p class="hint">本次没有语言评分；历史记录不会补造分数。</p>';
+  return '<section class="paper-audits"><h4>语言质量 · '+(quality.total==null?'全文总分暂不可用':esc(quality.total)+' / 100')+'</h4><p>'+esc(quality.coverage.label)+'</p><dl class="summary-grid">'+quality.dimensions.map(d=>'<div><dt>'+esc(d.label)+' · 权重 '+d.weight+'%</dt><dd>'+(d.score==null?'暂不可评':d.score+' / 100')+'</dd><p>'+esc(d.reason)+'</p>'+(d.quote?'<blockquote>'+esc(d.quote)+'</blockquote>':'')+'</div>').join('')+'</dl><p class="hint">'+esc(quality.notice)+'</p></section>';
+}
 function writingPanel(summary) {
   if (!summary) return "";
   const contextRejected = summary.contextRejected || 0, review = (summary.needsVisualReview || 0) + (summary.needsContentReview || 0);
-  return `<section class="paper-audits" role="status"><h4>润色指导 · 建议校验说明</h4><p>${summary.verified} 条建议可定位，${summary.required != null ? `其中 ${summary.required} 条标为必要修正、${summary.optional} 条为可选优化、${summary.verify || 0} 条需先核对依据；` : ""}未发现已检查的上下文冲突；这不代表建议全部正确。${summary.formatPreferences ? `${summary.formatPreferences} 条格式偏好已单列，未指定规范时保持原状。` : ""}${summary.rejected ? `另有 ${summary.rejected} 条引用未定位，已排除对应问题。` : ""}${contextRejected ? `已排除 ${contextRejected} 条与已提供章节、日期或文献信息冲突的建议。` : ""}${review ? `${review} 条涉及原稿、术语或引用来源的疑问仅列为待核对，不作为改稿指令。` : ""}</p></section>`;
+  return `${languageScorePanel(summary.quality)}<section class="paper-audits" role="status"><h4>润色指导 · 建议校验说明</h4><p>${summary.verified} 条建议可定位，${summary.required != null ? `其中 ${summary.required} 条标为必要修正、${summary.optional} 条为可选优化、${summary.verify || 0} 条需先核对依据；` : ""}未发现已检查的上下文冲突；这不代表建议全部正确。${summary.formatPreferences ? `${summary.formatPreferences} 条格式偏好已单列，未指定规范时保持原状。` : ""}${summary.rejected ? `另有 ${summary.rejected} 条引用未定位，已排除对应问题。` : ""}${contextRejected ? `已排除 ${contextRejected} 条与已提供章节、日期或文献信息冲突的建议。` : ""}${review ? `${review} 条涉及原稿、术语或引用来源的疑问仅列为待核对，不作为改稿指令。` : ""}</p></section>`;
 }
 function auditPanel(audit) {
   if (!audit) return "";
@@ -628,6 +632,8 @@ function pdfBlocks(r) {
   blocks.push({ heading: true, text: "账户与本次消耗" }, { text: r.accountText || "未调用大模型" });
   r.docs.forEach((doc, i) => {
     const d = r.dup[i], f = r.dfn[i];
+    const quality=r.writing?.[i]?.quality;
+    if(quality){blocks.push({heading:true,text:'语言质量 · '+(quality.total==null?'全文总分暂不可用':quality.total+' / 100')},{text:quality.coverage.label});quality.dimensions.forEach(x=>blocks.push({text:x.label+'（权重 '+x.weight+'%）：'+(x.score==null?'暂不可评':x.score+'/100')+'；'+x.reason+(x.quote?'\n依据：'+x.quote:'')}));blocks.push({text:quality.notice});}
     blocks.push({ heading: true, text: `${i + 1}. ${doc.name}` }, { text: `${doc.nWords} 词 / ${doc.sentences.length} 句` });
     if (d) {
       blocks.push({ text: `总重复率 ${pct(d.total)}；逐字 ${pct(d.exact)}；改写 ${pct(d.paraphrase)}；赛题引用 ${pct(d.excluded)}` });
