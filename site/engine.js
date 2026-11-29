@@ -1,4 +1,4 @@
-import { loadWritingResources, generateWritingGuidance } from "./writing-guidance.js?v=coverage8";
+import { loadWritingResources, generateWritingGuidance } from "./writing-guidance.js?v=independent9";
 
 // papersim 浏览器端引擎：与 Python 版 papersim 算法一致（抽取清洗、重复率、防御性语言率、优化提示词）。
 // 浏览器和 Node 都可以 import。
@@ -730,7 +730,7 @@ export async function run({ docs, corpus = [], exclude = [], lex, opt = {}, clie
     if (opt.polish) {
       await log(`生成学术润色指导提示词 ${i + 1}/${k}：${docs[i].name}（不直接改写正文）`);
       prompts[i] = await generateWritingGuidance(docs[i], client, writingResources, {
-        locateQuote, onValidation: summary => { writing[i] = summary; }, diagnostics: { duplication: dup[i] ? { rate: dup[i].total, pairs: dup[i].pairs.slice(0, 15) } : null,
+        locateQuote, onValidation: summary => { writing[i] = summary; }, onScoring: () => log(`独立评估语言质量 ${i + 1}/${k}：${docs[i].name}（不使用润色问题清单）`), diagnostics: { duplication: dup[i] ? { rate: dup[i].total, pairs: dup[i].pairs.slice(0, 15) } : null,
           defensive: dfn[i] ? { rate: dfn[i].rate, hits: dfn[i].hits.slice(0, 20).map(h => h.text) } : null, audits: audits[i] }
       });
       advance();

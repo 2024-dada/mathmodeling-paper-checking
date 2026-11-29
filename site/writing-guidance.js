@@ -1,8 +1,8 @@
-import { normalizeLanguageIssue, isExternalEvidenceRequest, isFormatPreference } from "./writing-quality.js?v=coverage8";
-import { ACADEMIC_STYLE_RULES, academicStylePrompt, issueNecessity } from "./writing-style.js?v=coverage8";
-import { buildWritingContext, guidanceDisposition, checkAbbreviationIssue, checkCitationStyleIssue, checkDateClaim, calendarDatesIn, forcedDefinitionDeletion } from "./writing-context.js?v=coverage8";
+import { normalizeLanguageIssue, isExternalEvidenceRequest, isFormatPreference } from "./writing-quality.js?v=independent9";
+import { ACADEMIC_STYLE_RULES, academicStylePrompt, issueNecessity } from "./writing-style.js?v=independent9";
+import { buildWritingContext, guidanceDisposition, checkAbbreviationIssue, checkCitationStyleIssue, checkDateClaim, calendarDatesIn, forcedDefinitionDeletion } from "./writing-context.js?v=independent9";
 
-import { evaluateWritingScore, readingCoverage, reasoningReview } from './writing-score.js?v=coverage8';
+import { independentWritingScore, readingCoverage, reasoningReview } from './writing-score.js?v=independent9';
 
 const GLOBAL_RULES = [
   '保留所有独立信息、事实、数据、单位、公式、变量、模型假设、引用、标签与结论方向；不补造数据、文献、经历、实现细节或实验。',
@@ -52,7 +52,7 @@ export function writingSystemPrompt() {
     '日期只能以context.clock提供的本次本机日历日期和时区为比较基准，不得以训练截止日或猜测的当前时间判断。context.accessDateChecks给出程序计算的先后关系，past或today不能称为未来日期；future也只要求核对实际访问记录和本机时钟，不猜测替代日期。\n' +
     '摘要与正文是可分别阅读的范围，可以各自定义术语。未绑定缩写属于可选清晰度建议，不强制前移所有英文定义；保留后文英文全称、物质说明和有信息的定义，不因为摘要已定义就要求正文不得重复。一般流畅度偏好只标optional，不当成必须改的语法错误。\n' +
     '中文摘要优先使用原文已有中文全称与缩写的对应，不为了绑定缩写增加三组英文全称；context.termDefinitions仅记录原文明示的中英文对应，不自行翻译新术语。并列形式差异只说明可能的可读性收益；没有具体含义误读依据时，不称为结构断裂或必要语法修正。需回查所引文献的技术含义标为external-required或verify，只给出核对范围，不列举原文没有支持的候选机制、来源或解释。期刊和学校格式未指定时保持现有合理形式，不能要求作者先确认全部格式才开始润色。\n' +
-    '另在JSON中返回quality对象，包含clarity、academic、rigor、coherence、fluency五个维度，每项含score（0到100）、reason（具体依据和局限）、quote（连续原文依据）。评分锚点：90到100表达成熟且几乎无实质语言问题；80到89整体良好有局部改进；70到79反复出现可读性问题；60到69明显影响理解；低于60存在广泛理解障碍。各维度独立评价，不按发现问题数量扣分；文笔好指准确自然的学术表达，不奖励华丽辞藻。rigor仅评价措辞与已提供证据的匹配，不判断科学真伪。读取不完整时只评可读片段，不猜测漏页。论证强度、模型验证和因果归属等疑点category写reasoning且necessity写verify，不下达直接降级结论指令。附近公式未成功提取时，不能声称缺量纲、缺指代或缺计算结果，写extraction；图表文字可能错序时同样处理。真正的语法错误不因含并列成分被降为纯风格偏好。只要有足够可读正文，即使部分页是图片或无法读取，也需返回可读文本的quality估评；不能因漏页拒绝所有分项评分。不得将阅读伪影算作语言缺陷：fuse可能是f的use下标，of后缺对象可能是公式未提取，先列extraction核对，禁止删除符号或补写目标函数。\n' +
+    '本次只返回润色指导，不返回quality评分；语言评分由独立流程进行。公式参数、求和范围、假设支撑和图表变量等问题写reasoning或extraction，确认前不下达补公式、改参数或删变量的指令。主谓一致、限定动词等真实语法错误仍需修正，不能因为句中含有并列关系便当作纯形式偏好。英文熟语应结合整体语义判断，down the middle不自动表示向下方向，不能仅因可能多义强改。\n' +
     'issues仅列能定位原文且确有依据的问题，不凑数量，不虚构引文。problem、instruction、acceptance均须具体；plan要覆盖相关章节并合并同类问题，避免相互矛盾的分轮指令，尽量让后续编辑一次获取足够上下文。quote必须只复制论文中的连续原文，保留原始标点与数字，不用概括、改写、省略号或多个拼接片段代替引用。无法引用时不要创建该问题项；无问题时issues可以为空，仍交付保留原则和验收步骤。';
 }
 
@@ -99,7 +99,7 @@ export function locateWritingQuote(text, quote, locateQuote) {
   return at < 0 ? null : text.slice(offsets[at].start, offsets[at + needle.length - 1].end);
 }
 
-export async function generateWritingGuidance(doc, client, resources, {locateQuote, diagnostics = {}, onValidation = () => {}, now, timeZone} = {}) {
+export async function generateWritingGuidance(doc, client, resources, {locateQuote, diagnostics = {}, onValidation = () => {}, onScoring = async () => {}, now, timeZone} = {}) {
   const context = buildWritingContext(doc,{now,timeZone});
   const {source,bodyText,...contextIndex} = context;
   if (!source.trim()) throw new Error("未提取到可用于润色的文字；扫描PDF请先OCR或改用DOCX/TXT，尚未调用模型。");
@@ -113,7 +113,8 @@ export async function generateWritingGuidance(doc, client, resources, {locateQuo
   const issues = [];
   let rejected = 0, formatMatched = 0, contextRejected = 0, formatIssueCount = 0;
   const reviewItems = [], rejectedDates = new Set();
-  const quality=evaluateWritingScore(out.quality,doc,(text,q)=>locateWritingQuote(text,q,locateQuote));
+  await onScoring();
+  const quality=await independentWritingScore(doc,client,(text,q)=>locateWritingQuote(text,q,locateQuote));
   for (const item of out.issues) {
     if (!item || !['quote','problem','instruction','acceptance'].every(k => typeof item[k] === 'string' && item[k].trim()) || !['high','medium','low'].includes(item.priority)) throw new Error('润色指导的问题项缺少定位、操作或验收条件，请重试');
     let quote = locateQuote(source, item.quote);

@@ -23,7 +23,7 @@ export function preferChineseTerms(terms,context,scope) {
 export function normalizeLanguageIssue(item) {
   const parallel=/并列|名词(?:性)?短语|主谓结构/.test(item.problem)&&/形式|层级|结构|不齐|一致/.test(item.problem);
   const concreteMeaning=item.impact==='meaning'&&typeof item.effect==='string'&&item.effect.trim().length>=8&&!/不流畅|不顺畅|不整齐|不平行|结构断裂/.test(item.effect);
-  const grammar=/语法|主语缺失|缺少主语|谓语|句法|comma splice|run-on|fragment/i.test(item.problem);
+  const grammar=/语法|主语缺失|缺少主语|主谓一致|主谓不一致|谓语|句法|限定动词|comma splice|run-on|fragment/i.test(item.problem+' '+item.instruction);
   if(!parallel||concreteMeaning||grammar)return item;
   return {...item,necessity:'optional',
     problem:'这些并列项采用了不同的表达形式，可视上下文选择是否调整以便阅读；不能仅据形式差异断定原句有错。',

@@ -19,3 +19,42 @@ test('unavailable scoring evidence is reported separately from reading coverage'
  const s=evaluateWritingScore(undefined,{text:source.repeat(100),sourceFormat:'pdf'},locate);
  assert.equal(s.total,null);assert.match(s.unavailableReason,/评分依据/);
 });
+
+import {independentWritingScore,scoringSamples} from '../site/writing-score.js';
+const strongSentence='The model describes observed changes while preserving the stated scope and limitations.';
+const richDoc={text:Array.from({length:120},(_,i)=>strongSentence+' Section '+i+' discusses the methods and their interpretation.').join('\n')};
+function scoringReply(score=85){return {quality:Object.fromEntries(['clarity','academic','rigor','coherence','fluency'].map(k=>[k,{score,reason:'主语与研究动作明确且保留适用条件。',quote:strongSentence}])),observations:['clarity','academic','rigor','coherence','fluency'].map(k=>({sampleId:1,dimension:k,kind:'strength',severity:'minor',quote:strongSentence,effect:'研究动作和适用条件能够直接对应。'}))};}
+test('independent scoring receives deterministic prose samples without lint diagnoses',async()=>{
+ let calls=0;const score=await independentWritingScore(richDoc,{chatMessagesJSON:async messages=>{calls++;const input=JSON.parse(messages[1].content);assert.ok(input.samples.length>1);assert.equal(input.issues,undefined);assert.equal(input.diagnostics,undefined);return scoringReply();}},locate);
+ assert.equal(calls,1);assert.equal(score.version,2);assert.equal(score.total,85);assert.deepEqual(scoringSamples(richDoc.text),scoringSamples(richDoc.text));
+});
+test('unsupported low language scores are withheld rather than automatically raised',async()=>{
+ const s=await independentWritingScore(richDoc,{chatMessagesJSON:async()=>scoringReply(65)},locate);assert.equal(s.total,null);assert.match(s.unavailableReason,/低分分档/);
+});
+test('formula criticism is excluded from language score evidence',async()=>{
+ const r=scoringReply();r.observations=r.observations.map(o=>({...o,effect:'公式参数顺序错误，需要改为另一种模型。'}));
+ const s=await independentWritingScore(richDoc,{chatMessagesJSON:async()=>r},locate);assert.equal(s.total,null);
+});
+test('scoring request failures do not throw away completed polishing guidance',async()=>{
+ const s=await independentWritingScore(richDoc,{chatMessagesJSON:async()=>{throw Error('HTTP 429');}},locate);assert.equal(s.total,null);assert.match(s.unavailableReason,/HTTP 429/);
+});
+test('agreement errors survive even when the model explanation mentions parallel form',()=>{
+ const a={necessity:'required',problem:'两个并列分句形式不一致。',instruction:'分别修正两处主谓一致。'};assert.equal(normalizeLanguageIssue(a).necessity,'required');
+});
+test('formula bounds and assumption support are review matters',()=>{
+ assert.equal(reasoningReview({problem:'求和符号没有显示上限n。'}),true);assert.equal(reasoningReview({problem:'将等频率归因于假设会造成假设与推论不匹配。'}),true);
+});
+
+test('single-line manuscripts are sampled beyond their opening rather than cut mid-sentence',()=>{
+ const text=Array.from({length:100},(_,i)=>'Region '+i+' describes observations and preserves the conditions supporting the interpretation.').join(' ');
+ const samples=scoringSamples(text);assert.ok(samples.length>=3);assert.match(samples.at(-1).text,/Region 8[0-9]|Region 9[0-9]/);assert.ok(samples.every(s=>/[.!?]$/.test(s.text)));
+});
+test('watermarks and numbered equations are not scoring prose',()=>{
+ const samples=scoringSamples('mmmm mmm mm\nE = mc2\n'+richDoc.text+'\nReferences\nA fabricated bibliography line is not prose for scoring.');
+ assert.ok(samples.every(s=>!s.text.includes('E =')&&!s.text.includes('fabricated bibliography')));
+});
+test('a genuinely supported low score remains low without an award-based floor',async()=>{
+ const samples=scoringSamples(richDoc.text),r=scoringReply(65);r.observations=[];
+ for(const dimension of ['clarity','academic','rigor','coherence','fluency'])for(const sample of samples.slice(0,2))r.observations.push({sampleId:sample.id,dimension,kind:'weakness',severity:'major',quote:sample.text.split('\n')[0],effect:'句中动作的施事和所指均无法确定，需要多次重读才能理解。'});
+ const result=await independentWritingScore(richDoc,{chatMessagesJSON:async()=>r},locate);assert.equal(result.total,65);
+});
