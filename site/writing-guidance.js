@@ -1,8 +1,8 @@
-import { normalizeLanguageIssue, isExternalEvidenceRequest, isFormatPreference } from "./writing-quality.js?v=score7";
-import { ACADEMIC_STYLE_RULES, academicStylePrompt, issueNecessity } from "./writing-style.js?v=score7";
-import { buildWritingContext, guidanceDisposition, checkAbbreviationIssue, checkCitationStyleIssue, checkDateClaim, calendarDatesIn, forcedDefinitionDeletion } from "./writing-context.js?v=score7";
+import { normalizeLanguageIssue, isExternalEvidenceRequest, isFormatPreference } from "./writing-quality.js?v=coverage8";
+import { ACADEMIC_STYLE_RULES, academicStylePrompt, issueNecessity } from "./writing-style.js?v=coverage8";
+import { buildWritingContext, guidanceDisposition, checkAbbreviationIssue, checkCitationStyleIssue, checkDateClaim, calendarDatesIn, forcedDefinitionDeletion } from "./writing-context.js?v=coverage8";
 
-import { evaluateWritingScore, readingCoverage, reasoningReview } from './writing-score.js?v=score7';
+import { evaluateWritingScore, readingCoverage, reasoningReview } from './writing-score.js?v=coverage8';
 
 const GLOBAL_RULES = [
   '保留所有独立信息、事实、数据、单位、公式、变量、模型假设、引用、标签与结论方向；不补造数据、文献、经历、实现细节或实验。',
@@ -52,7 +52,7 @@ export function writingSystemPrompt() {
     '日期只能以context.clock提供的本次本机日历日期和时区为比较基准，不得以训练截止日或猜测的当前时间判断。context.accessDateChecks给出程序计算的先后关系，past或today不能称为未来日期；future也只要求核对实际访问记录和本机时钟，不猜测替代日期。\n' +
     '摘要与正文是可分别阅读的范围，可以各自定义术语。未绑定缩写属于可选清晰度建议，不强制前移所有英文定义；保留后文英文全称、物质说明和有信息的定义，不因为摘要已定义就要求正文不得重复。一般流畅度偏好只标optional，不当成必须改的语法错误。\n' +
     '中文摘要优先使用原文已有中文全称与缩写的对应，不为了绑定缩写增加三组英文全称；context.termDefinitions仅记录原文明示的中英文对应，不自行翻译新术语。并列形式差异只说明可能的可读性收益；没有具体含义误读依据时，不称为结构断裂或必要语法修正。需回查所引文献的技术含义标为external-required或verify，只给出核对范围，不列举原文没有支持的候选机制、来源或解释。期刊和学校格式未指定时保持现有合理形式，不能要求作者先确认全部格式才开始润色。\n' +
-    '另在JSON中返回quality对象，包含clarity、academic、rigor、coherence、fluency五个维度，每项含score（0到100）、reason（具体依据和局限）、quote（连续原文依据）。评分锚点：90到100表达成熟且几乎无实质语言问题；80到89整体良好有局部改进；70到79反复出现可读性问题；60到69明显影响理解；低于60存在广泛理解障碍。各维度独立评价，不按发现问题数量扣分；文笔好指准确自然的学术表达，不奖励华丽辞藻。rigor仅评价措辞与已提供证据的匹配，不判断科学真伪。读取不完整时只评可读片段，不猜测漏页。论证强度、模型验证和因果归属等疑点category写reasoning且necessity写verify，不下达直接降级结论指令。附近公式未成功提取时，不能声称缺量纲、缺指代或缺计算结果，写extraction；图表文字可能错序时同样处理。真正的语法错误不因含并列成分被降为纯风格偏好。\n' +
+    '另在JSON中返回quality对象，包含clarity、academic、rigor、coherence、fluency五个维度，每项含score（0到100）、reason（具体依据和局限）、quote（连续原文依据）。评分锚点：90到100表达成熟且几乎无实质语言问题；80到89整体良好有局部改进；70到79反复出现可读性问题；60到69明显影响理解；低于60存在广泛理解障碍。各维度独立评价，不按发现问题数量扣分；文笔好指准确自然的学术表达，不奖励华丽辞藻。rigor仅评价措辞与已提供证据的匹配，不判断科学真伪。读取不完整时只评可读片段，不猜测漏页。论证强度、模型验证和因果归属等疑点category写reasoning且necessity写verify，不下达直接降级结论指令。附近公式未成功提取时，不能声称缺量纲、缺指代或缺计算结果，写extraction；图表文字可能错序时同样处理。真正的语法错误不因含并列成分被降为纯风格偏好。只要有足够可读正文，即使部分页是图片或无法读取，也需返回可读文本的quality估评；不能因漏页拒绝所有分项评分。不得将阅读伪影算作语言缺陷：fuse可能是f的use下标，of后缺对象可能是公式未提取，先列extraction核对，禁止删除符号或补写目标函数。\n' +
     'issues仅列能定位原文且确有依据的问题，不凑数量，不虚构引文。problem、instruction、acceptance均须具体；plan要覆盖相关章节并合并同类问题，避免相互矛盾的分轮指令，尽量让后续编辑一次获取足够上下文。quote必须只复制论文中的连续原文，保留原始标点与数字，不用概括、改写、省略号或多个拼接片段代替引用。无法引用时不要创建该问题项；无问题时issues可以为空，仍交付保留原则和验收步骤。';
 }
 
@@ -120,6 +120,7 @@ export async function generateWritingGuidance(doc, client, resources, {locateQuo
     if (!quote) { quote = locateWritingQuote(source, item.quote, locateQuote); if (quote) formatMatched++; }
     if (!quote) { rejected++; continue; }
     if(context.sourceFormat==='pdf'&&/缺少|缺失|未给出|不明|缺乏/.test(item.problem)&&/量纲|方程.*指代|公式.*(?:值|编号|结果)/.test(item.problem)){reviewItems.push({quote,kind:'visual'});continue;}
+    if(context.sourceFormat==='pdf'&&/符号.*残留|残留.*符号|公式.*提取.*(?:遗漏|缺失)|of 后缺少宾语|of后缺少宾语/.test(item.problem+' '+item.instruction)){reviewItems.push({quote,kind:'visual'});continue;}
     if(reasoningReview(item)){reviewItems.push({quote,kind:'reasoning',problem:item.problem});continue;}
     const disposition = guidanceDisposition([quote,item.problem,item.instruction,item.acceptance].join('\n'), context, item.category);
     if (disposition === 'contradiction') {
@@ -163,7 +164,7 @@ export async function generateWritingGuidance(doc, client, resources, {locateQuo
     '> 使用方法：复制本提示词并另附同一版本的论文全文或 LaTeX 源码，交给编辑模型执行。当前生成的是指导，不是改稿结果。', '',
     ...(rejected ? ['## 引用校验说明', '模型另有 '+rejected+' 条问题引用未定位到论文原文，已排除这些问题项及其修改指令；下面仅列出 '+issues.length+' 条可定位问题。未定位不代表论文没有问题，请结合完整原文复核。无需仅为这些排除项反复运行检测。', ''] : []),
     ...(contextRejected ? ['## 上下文校验说明', '已排除 '+contextRejected+' 条与原文已提供的章节、日期或文献信息冲突的建议，并清理相关执行步骤；找到引用不代表其问题判断正确。', ''] : []),
-    '## 读取覆盖与语言估评', readingCoverage(doc).label, quality.total===null?'全文总分暂不可用：读取覆盖或分项依据不足。':'语言综合估评：'+quality.total+'/100。', quality.notice,'',
+    '## 读取覆盖与语言估评', readingCoverage(doc).label, quality.total===null?'语言综合分暂不可用：'+quality.unavailableReason:'语言综合估评：'+quality.total+'/100。'+(quality.coverage.limited?'仅基于可读内容，未读页面不参与评价。':''), quality.notice,'',
     '## 任务与原文概况', profile, '请依照以下指导润色所附论文，先读取全文再处理。保持原文语言，未明确要求时不翻译、不改变篇幅目标。', '',
     '## 学术表达目标与文体适配', ...ACADEMIC_STYLE_RULES.map((s,i)=>(i+1)+'. '+s), '',
     '## 学术信息保护与冲突处理', ...GLOBAL_RULES.map((s,i) => (i+1)+'. '+s), '',

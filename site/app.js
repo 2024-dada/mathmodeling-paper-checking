@@ -1,5 +1,5 @@
-import * as E from "./engine.js?v=score7";
-import { pdfToText } from "./pdftext.js?v=score7";
+import * as E from "./engine.js?v=coverage8";
+import { pdfToText } from "./pdftext.js?v=coverage8";
 import { reportPdf } from "./reportpdf.js";
 import { docxToText } from "./docxtext.js";
 
@@ -541,7 +541,7 @@ function paperCard(r, k) {
 }
 function languageScorePanel(quality) {
   if(!quality)return '';
-  return '<section class="paper-audits"><h4>语言综合分：'+(quality.total==null?'暂不可评':esc(quality.total)+' / 100')+'</h4><p class="hint">'+esc(quality.total==null?quality.coverage.label:'综合考虑清晰度、学术表达、严谨性与流畅度的模型估评，不代表研究正确性。')+'</p></section>';
+  return '<section class="paper-audits"><h4>语言综合分：'+(quality.total==null?'暂不可评':esc(quality.total)+' / 100')+'</h4><p class="hint">'+esc(quality.total==null?(quality.unavailableReason||'评分依据不足，请重新检测。'):(quality.coverage.limited?'基于可读内容的语言综合估评；未读取的页面不扣分，也未参与评价。':'综合考虑清晰度、学术表达、严谨性与流畅度的模型估评，不代表研究正确性。'))+(quality.coverage.limited?'</p><p class="hint">'+esc(quality.coverage.label):'')+'</p></section>';
 }
 function writingPanel(summary) {
   if (!summary) return "";
