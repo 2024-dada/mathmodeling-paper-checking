@@ -23,7 +23,7 @@ export function evaluateWritingScore(raw,doc,locate) {
   return {dimensions,coverage,unavailableReason,scope:coverage.limited?'readable-text':'provided-text',total:complete&&sufficientText?Math.round(dimensions.reduce((n,d)=>n+d.score*d.weight/100,0)):null,notice:'语言质量模型估评；未做评分者校准，不评价研究正确性、创新性或获奖概率。建议数量不作为扣分依据。'};
 }
 export function reasoningReview(item) {
-  return item.category==='reasoning'||/参数顺序|求和.{0,10}(?:上限|范围|下限)|假设.{0,15}(?:依据|支持|推论|频率)|图表交叉引用|图题.{0,15}(?:变量|不符)|符号冲突/.test(item.problem)||/独立验证|外部验证|因果|必然归因|推断强度|证明.*假设|验证性断言/.test(item.problem);
+  return item.category==='reasoning'||/假设.{0,15}(?:编号|引用|指向)|任务.{0,12}(?:编号|补列|对应)|区间类型|置信区间.{0,20}可信区间|credible intervals/i.test(item.problem)||/参数顺序|求和.{0,10}(?:上限|范围|下限)|假设.{0,15}(?:依据|支持|推论|频率)|图表交叉引用|图题.{0,15}(?:变量|不符)|符号冲突/.test(item.problem)||/独立验证|外部验证|因果|必然归因|推断强度|证明.*假设|验证性断言/.test(item.problem);
 }
 
 export function scoringSamples(source) {
@@ -42,22 +42,47 @@ const SCORE_SYSTEM = '只评价所给正文片段的语言质量，返回JSON，
  '只评准确自然的措辞、语法、学术语域、段落衔接和表意清楚程度。rigor只看表达的条件和指代是否清楚，不评科学结论是否成立。禁止以公式参数、求和上下限、模型假设、图表编号、统计检验、证据充分性、引用真实性、提取空格/水印或漏页扣语言分。熟语有多义不自动构成错误；down the middle通常指沿中央，不必改成向下。'+
  '统一分档：95近乎无需语言修改；90成熟流畅、个别轻微瑕疵；85整体清楚自然、有局部语法或搭配问题；80全篇大意清楚、部分表达反复需要编辑；75有较多明显语法问题但研究叙述大体易懂；70多处需重读但主要意思能恢复；65及以下需跨片段反复出现影响实际理解的严重语言障碍；高低分都要证据。不能因非母语表达、局部主谓一致或少量拼写错误直接判为理解障碍。不以问题条数扣分，不默认从100逐条扣分，不因文采或获奖抬分。'+
  '先记录各片段通顺之处与真实问题，再独立给五维估评。各维度分数为0到100，优先5分刻度。不要为了平衡虚构缺点；通顺内容可以完全没有负面记录。'+
- '返回{quality:{clarity:{score,reason,quote},academic:{score,reason,quote},rigor:{score,reason,quote},coherence:{score,reason,quote},fluency:{score,reason,quote}},observations:[{sampleId:整数,kind:"strength或weakness",dimension:"clarity或academic或rigor或coherence或fluency",severity:"minor或major",quote:"片段内连续逐字原文",effect:"具体表达收益或具体理解障碍，不写泛泛不流畅"}]}。quote必须来自片段，不能省略拼接；少于70的维度必须有至少两个不同片段中的major语言障碍证据。';
+ '返回{quality:{clarity:{score:85,reason:"具体语言理由",evidenceIds:["S1E1"]},academic:{score,reason,evidenceIds},rigor:{score,reason,evidenceIds},coherence:{score,reason,evidenceIds},fluency:{score,reason,evidenceIds}},observations:[{evidenceId:"S1E1",kind:"strength或weakness",dimension:"clarity或academic或rigor或coherence或fluency",severity:"minor或major",effect:"具体表达收益或理解障碍"}]}。使用输入evidenceCatalog中真实存在的ID，不要抄写或重造引文。正常分档每项引用至少一个原文ID即可；不要为满足字段编造额外观察。少于70的维度必须在observations中提供至少两个不同样本、不同片段的major语言障碍。';
+export function scoreEvidenceCatalog(samples) {
+  return samples.flatMap(sample=>sample.text.split('\n').filter(text=>text.trim().length>=20).map((text,i)=>({id:'S'+sample.id+'E'+(i+1),sampleId:sample.id,text})));
+}
 export async function independentWritingScore(doc,client,locate) {
-  const samples=scoringSamples(doc.sourceText??doc.text??'');
-  const unavailable=reason=>({...evaluateWritingScore(null,doc,locate),version:2,samples:samples.map(s=>s.id),unavailableReason:reason});
-  if(samples.reduce((n,s)=>n+s.text.length,0)<500)return unavailable('可评价的连续正文不足，暂不生成语言分。');
+  const samples=scoringSamples(doc.sourceText??doc.text??''),catalog=scoreEvidenceCatalog(samples);
+  const unavailable=(code,reason)=>({...evaluateWritingScore(null,doc,locate),version:3,validationErrors:[{code,message:reason}],samples:samples.map(s=>s.id),unavailableReason:reason});
+  if(samples.reduce((n,s)=>n+s.text.length,0)<500)return unavailable('insufficient-text','可评价的连续正文不足，暂不生成语言分。');
   let response;
-  try {response=await client.chatMessagesJSON([{role:'system',content:SCORE_SYSTEM},{role:'user',content:JSON.stringify({task:'独立语言质量估评',rubricVersion:2,samples})}]);}
-  catch(e){return unavailable('独立语言评分请求失败：'+String(e.message||e));}
-  const score=evaluateWritingScore(response?.quality,doc,locate);
-  const observations=(Array.isArray(response?.observations)?response.observations:[]).filter(o=>{
-    const sample=samples.find(s=>s.id===o.sampleId);
-    return sample&&['strength','weakness'].includes(o.kind)&&WRITING_DIMENSIONS.some(d=>d[0]===o.dimension)&&['minor','major'].includes(o.severity)&&typeof o.quote==='string'&&o.quote.length>=12&&typeof o.effect==='string'&&o.effect.trim().length>=8&&locate(sample.text,o.quote)&&!reasoningReview({problem:o.effect})&&!/公式|求和|参数顺序|假设依据|模型正确|图表编号|文献真实|水印|提取错误/.test(o.effect);
+  try {response=await client.chatMessagesJSON([{role:'system',content:SCORE_SYSTEM},{role:'user',content:JSON.stringify({task:'独立语言质量估评',rubricVersion:3,samples,evidenceCatalog:catalog})}]);}
+  catch(e){return unavailable('request-failed','独立语言评分请求失败：'+String(e.message||e));}
+  const errors=[],normalized={};
+  const nonLanguage=text=>reasoningReview({problem:text})||/求和|参数顺序|假设依据|模型正确|图表编号|文献真实|水印|提取错误/.test(text);
+  for(const [id,label] of WRITING_DIMENSIONS){
+    const d=response?.quality?.[id];
+    if(!d||typeof d.reason!=='string'||!d.reason.trim()){errors.push({code:'missing-dimension',dimension:id,message:label+'：模型未返回完整分项。'});continue;}
+    const number=typeof d.score==='number'?d.score:typeof d.score==='string'&&/^\s*\d{1,3}(?:\.\d+)?\s*(?:\/\s*100)?\s*$/.test(d.score)?Number(d.score.split('/')[0]):NaN;
+    if(!Number.isFinite(number)||number<0||number>100){errors.push({code:'invalid-number',dimension:id,message:label+'：分数格式无效。'});continue;}
+    const refs=Array.isArray(d.evidenceIds)?d.evidenceIds.map(x=>catalog.find(e=>e.id===x)).filter(Boolean):[];
+    const quote=refs[0]?.text||(typeof d.quote==='string'&&samples.some(sample=>locate(sample.text,d.quote))?d.quote:null);
+    if(!quote){errors.push({code:'unlocated-evidence',dimension:id,message:label+'：原文依据ID缺失或无法定位。'});continue;}
+    if(nonLanguage(d.reason)){errors.push({code:'non-language',dimension:id,message:label+'：评分混入模型、公式或提取问题。'});continue;}
+    normalized[id]={score:number,reason:d.reason,quote};
+  }
+  const score=evaluateWritingScore(normalized,doc,locate);
+  const observations=(Array.isArray(response?.observations)?response.observations:[]).flatMap(o=>{
+    if(!o||typeof o.effect!=='string'||o.effect.trim().length<8||nonLanguage(o.effect))return [];
+    const entry=catalog.find(e=>e.id===o.evidenceId),sample=samples.find(s=>s.id===(entry?.sampleId??o.sampleId));
+    const quote=entry?.text||(typeof o.quote==='string'&&sample&&locate(sample.text,o.quote)?o.quote:null);
+    if(!quote||quote.length<12||!['strength','weakness'].includes(o.kind)||!['minor','major'].includes(o.severity))return [];
+    const dimensions=Array.isArray(o.dimensions)?o.dimensions:[o.dimension];
+    return dimensions.filter(id=>WRITING_DIMENSIONS.some(d=>d[0]===id)).map(dimension=>({...o,dimension,quote,sampleId:sample.id}));
   });
-  const supported=score.dimensions.every(d=>d.score!==null&&samples.some(s=>locate(s.text,d.quote||''))&&!/公式|求和|参数顺序|假设依据|模型正确|图表编号|文献真实|水印|提取错误/.test(d.reason)&&observations.some(o=>o.dimension===d.id)&&(
-    d.score>=70||new Set(observations.filter(o=>o.dimension===d.id&&o.kind==='weakness'&&o.severity==='major').map(o=>o.sampleId)).size>=2&&new Set(observations.filter(o=>o.dimension===d.id&&o.kind==='weakness'&&o.severity==='major').map(o=>o.quote)).size>=2));
-  if(!supported)return {...score,version:2,observations,total:null,unavailableReason:'独立评分的原文依据或低分分档依据不足，暂不展示未经支持的分数。'};
-  return {...score,version:2,observations,samples:samples.map(s=>s.id),total:score.total===null?null:Math.round(score.total/5)*5,
-    notice:'按统一分档独立评价可读正文，以5分刻度呈现；原文证据已定位，但尚未经人工评分者校准，不代表研究水平。'};
+  for(const d of score.dimensions){
+    if(d.score===null)continue;
+    if(!Array.isArray(response?.quality?.[d.id]?.evidenceIds)&&!observations.some(o=>o.dimension===d.id)){errors.push({code:'missing-observation',dimension:d.id,message:d.label+'：旧格式评分的语言观察无法定位，需按原文ID协议返回。'});continue;}
+    if(d.score>=70)continue;
+    const records=observations.filter(o=>o.dimension===d.id&&o.kind==='weakness'&&o.severity==='major');
+    if(new Set(records.map(o=>o.sampleId)).size<2||new Set(records.map(o=>o.quote)).size<2)errors.push({code:'unsupported-low-band',dimension:d.id,message:d.label+'：低于70分，但缺少跨片段的严重语言障碍依据。'});
+  }
+  const unavailableReason=errors.length?errors.map(e=>e.message).join(' '):score.unavailableReason;
+  return {...score,version:3,observations,validationErrors:errors,samples:samples.map(s=>s.id),total:unavailableReason?null:Math.round(score.total/5)*5,unavailableReason,
+    notice:'按统一分档独立评价正文抽样，以5分刻度呈现；片段ID由网站建立，未做人工评分者校准，不代表研究水平。'};
 }

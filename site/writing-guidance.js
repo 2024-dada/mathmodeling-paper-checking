@@ -1,8 +1,8 @@
-import { normalizeLanguageIssue, isExternalEvidenceRequest, isFormatPreference } from "./writing-quality.js?v=independent9";
-import { ACADEMIC_STYLE_RULES, academicStylePrompt, issueNecessity } from "./writing-style.js?v=independent9";
-import { buildWritingContext, guidanceDisposition, checkAbbreviationIssue, checkCitationStyleIssue, checkDateClaim, calendarDatesIn, forcedDefinitionDeletion } from "./writing-context.js?v=independent9";
+import { normalizeLanguageIssue, isExternalEvidenceRequest, isFormatPreference } from "./writing-quality.js?v=evidence10";
+import { ACADEMIC_STYLE_RULES, academicStylePrompt, issueNecessity } from "./writing-style.js?v=evidence10";
+import { buildWritingContext, guidanceDisposition, checkAbbreviationIssue, checkCitationStyleIssue, checkDateClaim, calendarDatesIn, forcedDefinitionDeletion } from "./writing-context.js?v=evidence10";
 
-import { independentWritingScore, readingCoverage, reasoningReview } from './writing-score.js?v=independent9';
+import { independentWritingScore, readingCoverage, reasoningReview } from './writing-score.js?v=evidence10';
 
 const GLOBAL_RULES = [
   '保留所有独立信息、事实、数据、单位、公式、变量、模型假设、引用、标签与结论方向；不补造数据、文献、经历、实现细节或实验。',

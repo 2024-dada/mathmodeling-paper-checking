@@ -1,5 +1,5 @@
-import * as E from "./engine.js?v=independent9";
-import { pdfToText } from "./pdftext.js?v=independent9";
+import * as E from "./engine.js?v=evidence10";
+import { pdfToText } from "./pdftext.js?v=evidence10";
 import { reportPdf } from "./reportpdf.js";
 import { docxToText } from "./docxtext.js";
 
@@ -541,7 +541,7 @@ function paperCard(r, k) {
 }
 function languageScorePanel(quality) {
   if(!quality)return '';
-  if(quality.version!==2)return '<section class="paper-audits"><h4>语言综合分：'+(quality.total==null?'暂不可评':esc(quality.total)+' / 100')+'</h4><p class="hint">旧版估评，尚未采用独立评分规则；重新检测可使用新版规则。</p></section>';
+  if(![2,3].includes(quality.version))return '<section class="paper-audits"><h4>语言综合分：'+(quality.total==null?'暂不可评':esc(quality.total)+' / 100')+'</h4><p class="hint">旧版估评，尚未采用独立评分规则；重新检测可使用新版规则。</p></section>';
   return '<section class="paper-audits"><h4>语言综合分：'+(quality.total==null?'暂不可评':esc(quality.total)+' / 100')+'</h4><p class="hint">'+esc(quality.total==null?(quality.unavailableReason||'评分依据不足，请重新检测。'):(quality.coverage.limited?'独立语言估评（5分刻度），仅评价可读正文；未读页面不扣分。':'按统一分档独立评价语言，以5分刻度呈现；非标准化考试成绩，不代表研究正确性。'))+(quality.coverage.limited?'</p><p class="hint">'+esc(quality.coverage.label):'')+'</p></section>';
 }
 function writingPanel(summary) {

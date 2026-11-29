@@ -1,4 +1,4 @@
-import { extractTermDefinitions, preferChineseTerms } from "./writing-quality.js?v=independent9";
+import { extractTermDefinitions, preferChineseTerms } from "./writing-quality.js?v=evidence10";
 
 export function calendarDatesIn(text) {
   return [...text.matchAll(/\b(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})\b/g)].map(m=>{
@@ -34,7 +34,7 @@ export function buildWritingContext(doc,{now=new Date(),timeZone}={}) {
   const body=refAt<0?lines:lines.slice(0,refAt),sections=[];
   for(const line of body) {
     const m=line.match(/^(\d+(?:\.\d+)*)\s+(.{1,60})$/);
-    if(m&&!/[。；;!?！？]$/.test(m[2]))sections.push({id:m[1],title:m[2]});
+    if(m&&!/[。；;!?！？]$/.test(m[2])&&!/[=∑∫←±<>]/.test(m[2])&&!/^(?:for|foreach|if|else|end|Output|Input)\b/i.test(m[2])&&((m[2].match(/[A-Za-z]/g)||[]).length>=4||(m[2].match(/\p{Script=Han}/gu)||[]).length>=2))sections.push({id:m[1],title:m[2]});
   }
   const references=[];
   if(refAt>=0)for(const line of lines.slice(refAt+1)) {
@@ -90,6 +90,7 @@ export function guidanceDisposition(text,context,category='language') {
     }
   }
   if(context.sourceFormat==='pdf'&&(category==='extraction'||visual.test(text)))return 'visual';
+  if(context.sourceFormat==='pdf'&&context.extraction?.pages?.some(p=>Number.isFinite(p.characters)&&p.characters<80)&&missing.test(text)&&/参考文献|文献条目/.test(text))return 'visual';
   if(!context.hasFullSource&&['structure','reference'].includes(category))return 'source';
   return 'accepted';
 }

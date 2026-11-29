@@ -45,3 +45,13 @@ test('study sampling year is distinct from a reference publication year',()=>{
  const context=buildWritingContext(doc);
  assert.equal(guidanceDisposition('参考文献[4]未给出采样年份，需核对研究报告。',context,'reference'),'accepted');
 });
+
+test('plot ticks and pseudocode cannot become chapter headings',()=>{
+ const context=buildWritingContext({text:'1 Introduction\n2 Model Preparation\n2.1 Assumptions and Justifications\n1 X\n3 3\n7.43 ±0.32 3.2\n5 for s ← 1 to nsamples do\n14 end\n6 Sensitivity Analysis'});
+ assert.deepEqual(context.sections.map(s=>s.id),['1','2','2.1','6']);
+});
+
+test('missing reference claims remain unverified when PDF pages are unread',()=>{
+ const context=buildWritingContext({text:'1 Introduction\nThis sentence cites a study [2].\nReferences\n[1] Existing source.',sourceText:'1 Introduction\nThis sentence cites a study [2].\nReferences\n[1] Existing source.',sourceFormat:'pdf',extraction:{pages:[{page:1,characters:300},{page:2,characters:0}]}});
+ assert.equal(guidanceDisposition('缺少参考文献[2]的文献条目。',context,'reference'),'visual');
+});

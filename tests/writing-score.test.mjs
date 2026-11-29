@@ -26,10 +26,10 @@ const richDoc={text:Array.from({length:120},(_,i)=>strongSentence+' Section '+i+
 function scoringReply(score=85){return {quality:Object.fromEntries(['clarity','academic','rigor','coherence','fluency'].map(k=>[k,{score,reason:'主语与研究动作明确且保留适用条件。',quote:strongSentence}])),observations:['clarity','academic','rigor','coherence','fluency'].map(k=>({sampleId:1,dimension:k,kind:'strength',severity:'minor',quote:strongSentence,effect:'研究动作和适用条件能够直接对应。'}))};}
 test('independent scoring receives deterministic prose samples without lint diagnoses',async()=>{
  let calls=0;const score=await independentWritingScore(richDoc,{chatMessagesJSON:async messages=>{calls++;const input=JSON.parse(messages[1].content);assert.ok(input.samples.length>1);assert.equal(input.issues,undefined);assert.equal(input.diagnostics,undefined);return scoringReply();}},locate);
- assert.equal(calls,1);assert.equal(score.version,2);assert.equal(score.total,85);assert.deepEqual(scoringSamples(richDoc.text),scoringSamples(richDoc.text));
+ assert.equal(calls,1);assert.equal(score.version,3);assert.equal(score.total,85);assert.deepEqual(scoringSamples(richDoc.text),scoringSamples(richDoc.text));
 });
 test('unsupported low language scores are withheld rather than automatically raised',async()=>{
- const s=await independentWritingScore(richDoc,{chatMessagesJSON:async()=>scoringReply(65)},locate);assert.equal(s.total,null);assert.match(s.unavailableReason,/低分分档/);
+ const s=await independentWritingScore(richDoc,{chatMessagesJSON:async()=>scoringReply(65)},locate);assert.equal(s.total,null);assert.match(s.unavailableReason,/低于70/);
 });
 test('formula criticism is excluded from language score evidence',async()=>{
  const r=scoringReply();r.observations=r.observations.map(o=>({...o,effect:'公式参数顺序错误，需要改为另一种模型。'}));
@@ -57,4 +57,18 @@ test('a genuinely supported low score remains low without an award-based floor',
  const samples=scoringSamples(richDoc.text),r=scoringReply(65);r.observations=[];
  for(const dimension of ['clarity','academic','rigor','coherence','fluency'])for(const sample of samples.slice(0,2))r.observations.push({sampleId:sample.id,dimension,kind:'weakness',severity:'major',quote:sample.text.split('\n')[0],effect:'句中动作的施事和所指均无法确定，需要多次重读才能理解。'});
  const result=await independentWritingScore(richDoc,{chatMessagesJSON:async()=>r},locate);assert.equal(result.total,65);
+});
+
+test('catalog evidence IDs avoid requiring duplicate copied quotes and observation fields',async()=>{
+ const result=await independentWritingScore(richDoc,{chatMessagesJSON:async messages=>{
+  const request=JSON.parse(messages[1].content);assert.equal(request.rubricVersion,3);assert.ok(request.evidenceCatalog.length);
+  return {quality:Object.fromEntries(['clarity','academic','rigor','coherence','fluency'].map(k=>[k,{score:'85 / 100',reason:'句中对象和动作明确且适用范围表达清楚。',evidenceIds:[request.evidenceCatalog[0].id]}]))};
+ }},locate);assert.equal(result.total,85);assert.deepEqual(result.validationErrors,[]);
+});
+test('invented evidence IDs are rejected with an actionable specific reason',async()=>{
+ const result=await independentWritingScore(richDoc,{chatMessagesJSON:async()=>({quality:Object.fromEntries(['clarity','academic','rigor','coherence','fluency'].map(k=>[k,{score:85,reason:'表达清楚且具有明确的主体。',evidenceIds:['S999E999']}]))})},locate);
+ assert.equal(result.total,null);assert.ok(result.validationErrors.every(e=>e.code==='unlocated-evidence'));assert.match(result.unavailableReason,/ID/);
+});
+test('technical interval interpretation and assumption references require author review',()=>{
+ assert.equal(reasoningReview({problem:'Assumption 4 的引用指向错误，应核对假设编号。'}),true);assert.equal(reasoningReview({problem:'Bayesian context requires credible intervals instead of confidence intervals.'}),true);
 });
