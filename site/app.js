@@ -1,5 +1,5 @@
-import * as E from "./engine.js?v=score12";
-import { pdfToText } from "./pdftext.js?v=score12";
+import * as E from "./engine.js?v=score13";
+import { pdfToText } from "./pdftext.js?v=score13";
 import { reportPdf } from "./reportpdf.js";
 import { docxToText } from "./docxtext.js";
 
@@ -547,12 +547,12 @@ function readinessPanel(rd) {
     <div class="rd-top">
       <div class="rd-score-box">
         <div class="rd-ring" data-tone="${esc(rd.tone)}" style="--pct:${rd.total}"><div class="rd-ring-inner"><b>${rd.total}</b><small>/ 100</small></div></div>
-        <div class="rd-grade-meta"><div class="rd-kicker">READINESS · ${esc(rd.grade)}</div><h4>${esc(rd.label)}</h4><p>${rd.shortSample ? "短样本节选体检 · " : ""}五维本地确定性自查指数</p></div>
+        <div class="rd-grade-meta"><div class="rd-kicker">自查总分 · ${esc(rd.grade)} 档</div><h4>${esc(rd.label)}</h4><p>${rd.shortSample ? "短文节选 · " : ""}本地自动检查，不耗 API</p></div>
       </div>
       <div class="rd-dims">${rd.dimensions.map(d => `<div class="rd-dim" data-tone="${esc(d.tone)}"><div class="rd-dim-hd"><span>${esc(d.label)} <small style="display:inline;color:var(--ink3)">(${Math.round(d.weight * 100)}%)</small></span><b>${d.score}</b></div><div class="rd-bar"><i style="width:${d.score}%"></i></div><small>${esc(d.summary)}</small></div>`).join("")}</div>
     </div>
     <div class="rd-pillars">${rd.pillars.map(p => `<span class="pillar-chip" data-status="${esc(p.status)}" title="${esc(p.detail)}"><i>${icon[p.status] || "·"}</i>${esc(p.label)}</span>`).join("")}</div>
-    ${rd.priorities.length ? `<div class="rd-priorities">${rd.priorities.map(p => `<div class="rd-prio" data-sev="${esc(p.severity)}"><span class="rd-prio-tag">${p.severity === "high" ? "高优抓手" : "提分建议"}</span><div><b>${esc(p.title)}</b>：${esc(p.detail)}</div></div>`).join("")}</div>` : ""}
+    ${rd.priorities.length ? `<div class="rd-priorities">${rd.priorities.map(p => `<div class="rd-prio" data-sev="${esc(p.severity)}"><span class="rd-prio-tag">${p.severity === "high" ? "优先改" : "建议改"}</span><div><b>${esc(p.title)}</b>：${esc(p.detail)}</div></div>`).join("")}</div>` : ""}
     <p class="rd-footnote">${esc(rd.notice)}</p>
   </section>`;
 }
@@ -599,7 +599,7 @@ function summaryPanel(r) {
   return `<h3>本次检测参数</h3><dl class="summary-grid">${Object.entries({
     "被测论文": r.docs.length + " 篇", "比对库": s.corpus + " 篇", "赛题原文": s.exclude + " 篇",
     "检测内容": ({dup:"重复率",def:"防御性语言",none:"仅模型专项检查"})[s.mode] || "全部", "防御率挡位": s.level,
-    "摘要 / 正文目标": r.targets.map(x => pct(x,0)).join(" / "), "改写相似阈值": s.threshold, "提示词重点": (E.PROMPT_MODES.find(m => m.id === s.promptMode)?.label) || "综合提分改稿",
+    "摘要 / 正文目标": r.targets.map(x => pct(x,0)).join(" / "), "改写相似阈值": s.threshold, "提示词侧重": (E.PROMPT_MODES.find(m => m.id === s.promptMode)?.label) || "全面优化",
     "对话模型": s.model,
     "防御句复核": s.review ? "开启" : "关闭", "语义检测": s.semantic ? "开启" : "关闭",
     "论文逻辑检查": s.logic ? "勾选" : "未勾选", "幻觉风险检查": s.hallucination ? "勾选" : "未勾选",
@@ -644,7 +644,7 @@ $("#dlPrompts").onclick = () => last && download(`papersim_提示词_${stamp()}.
 $("#dlCsv").onclick = () => {
   if (!last) return;
   const f4 = x => x == null ? "" : x.toFixed(4);
-  const rows = [["论文", "词数", "句数", "数模就绪度", "就绪等级", "总重复率", "文字复制比", "改写相似比", "赛题引用比", "最相似来源", "最相似来源重复率", "防御性语言率", "摘要防御率", "正文防御率", "防御强度", "大模型防御率", "逻辑风险数", "待核实事实风险数"]];
+  const rows = [["论文", "词数", "句数", "自查总分", "自查分档", "总重复率", "文字复制比", "改写相似比", "赛题引用比", "最相似来源", "最相似来源重复率", "防御性语言率", "摘要防御率", "正文防御率", "防御强度", "大模型防御率", "逻辑风险数", "待核实事实风险数"]];
   last.docs.forEach((d, i) => {
     const u = last.dup[i], f = last.dfn[i], rd = getReadiness(last, i), top = u ? Object.entries(u.bySource)[0] || ["", 0] : ["", null];
     rows.push([d.name, d.nWords, d.sentences.length, rd?.total ?? "", rd?.grade ?? "", f4(u?.total), f4(u?.exact), f4(u?.paraphrase), f4(u?.excluded), top[0], f4(top[1]),
@@ -764,7 +764,7 @@ async function renderHistory() {
   box.innerHTML = all.map(rec => {
     const rows = rec.docs.slice(0, 4).map((d, i) => {
       const u = rec.dup?.[i], f = rec.dfn?.[i], a = rec.audits?.[i], rd = rec.readiness?.[i];
-      const bits = [rd ? `就绪度 <b>${rd.total}</b>` : "", u ? `重复率 <b>${pct(u.total)}</b>` : "", f ? `防御率 <b>${pct(f.rate)}</b>` : "",
+      const bits = [rd ? `自查 <b>${rd.total}</b>分` : "", u ? `重复率 <b>${pct(u.total)}</b>` : "", f ? `防御率 <b>${pct(f.rate)}</b>` : "",
         a?.logic ? `逻辑 <b>${a.logic.length}</b> 处` : "", a?.hallucination ? `待核实 <b>${a.hallucination.length}</b> 处` : ""].filter(Boolean).join("　");
       return `<li><span class="hist-name">${esc(d.name)}</span><span class="hist-m">${bits || "—"}</span></li>`;
     }).join("") + (rec.docs.length > 4 ? `<li class="hist-more">另有 ${rec.docs.length - 4} 篇</li>` : "");

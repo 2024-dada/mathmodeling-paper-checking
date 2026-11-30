@@ -8,27 +8,27 @@ const LEVEL_TARGETS = [
 export const PROMPT_MODES = [
   {
     id: "comprehensive",
-    label: "综合提分改稿",
+    label: "全面优化",
     badge: "默认推荐",
-    desc: "兼顾摘要冲刺、立论底气、去同质化与长难句精炼，输出逐句对照表与新版摘要。",
+    desc: "摘要、免责句、套话和长难句一起改，输出逐句对照表与新版摘要。",
   },
   {
     id: "abstract",
-    label: "摘要专项冲刺",
-    badge: "首轮盲审",
-    desc: "聚焦竞赛一页纸摘要，按“问题切入 → 模型机制 → 定量结果 → 稳健性边界”四段式重构。",
+    label: "重点改摘要",
+    badge: "重中之重",
+    desc: "集中重写摘要：亮出模型名字、关键数字结论和稳定性表现。",
   },
   {
     id: "deai",
-    label: "去套话与降重重写",
-    badge: "高区分度",
-    desc: "集中消除模板腔连接词、虚化动词与高相似句，强化本队建模选择理由与问题驱动叙事。",
+    label: "去套话与降重",
+    badge: "拒绝撞车",
+    desc: "删掉 AI 味套话和啰嗦搭配，改写与比对库撞车的相似句。",
   },
   {
     id: "confidence",
-    label: "立论底气与消敏",
-    badge: "去免责化",
-    desc: "清理自我否定式免责，将散落模糊限定转化为集中假设说明与定量灵敏度区间。",
+    label: "少写免责、更有底气",
+    badge: "正面表达",
+    desc: "去掉满篇“可能/仅为示意”，把假设和局限集中写清。",
   },
 ];
 
@@ -228,11 +228,11 @@ function inspectStructure(doc) {
 }
 
 function gradeInfo(total) {
-  if (total >= 90) return { grade: "A+", label: "结构完备 · 立论扎实", tone: "good" };
-  if (total >= 80) return { grade: "A", label: "整体稳健 · 局部可精修", tone: "good" };
-  if (total >= 70) return { grade: "B", label: "基础成型 · 建议重点打磨", tone: "warn" };
-  if (total >= 60) return { grade: "C", label: "存在短板 · 建议专项返工", tone: "warn" };
-  return { grade: "D", label: "核心要素缺失或风险较高", tone: "bad" };
+  if (total >= 90) return { grade: "A+", label: "结构齐全 · 表达扎实", tone: "good" };
+  if (total >= 80) return { grade: "A", label: "整体不错 · 小修即可", tone: "good" };
+  if (total >= 70) return { grade: "B", label: "底子有了 · 建议重点改几处", tone: "warn" };
+  if (total >= 60) return { grade: "C", label: "短板明显 · 建议逐条修改", tone: "warn" };
+  return { grade: "D", label: "缺关键部分或免责太多", tone: "bad" };
 }
 
 export function analyzeReadiness(doc, dup = null, dfn = null, opts = {}) {
@@ -327,49 +327,49 @@ export function analyzeReadiness(doc, dup = null, dfn = null, opts = {}) {
   const dimensions = [
     {
       key: "abstract",
-      label: "摘要含金量",
+      label: "摘要质量",
       weight: 0.25,
       score: absScore,
       tone: absScore >= 80 ? "good" : absScore >= 65 ? "warn" : "bad",
       summary: absSentences.length
-        ? `识别摘要 ${absSentences.length} 句（约 ${absWords} 词），定量句 ${absQuantCount} 句，${absHasModel ? "已点明核心模型" : "未明确命名核心模型"}${absDefRate != null ? `，摘要防御率 ${Math.round(absDefRate * 100)}%` : ""}`
-        : "未识别独立摘要段落（建议以“摘要 + 关键词”或 Summary Sheet 独立成节）",
+        ? `共 ${absSentences.length} 句（约 ${absWords} 词），带数字 ${absQuantCount} 句，${absHasModel ? "已写出模型名" : "没写具体模型名"}${absDefRate != null ? `，摘要防御率 ${Math.round(absDefRate * 100)}%` : ""}`
+        : "没找到独立摘要（建议单独写出“摘要 + 关键词”）",
     },
     {
       key: "confidence",
-      label: "立论底气与边界",
+      label: "结论底气",
       weight: 0.25,
       score: confScore,
       tone: confScore >= 80 ? "good" : confScore >= 65 ? "warn" : "bad",
       summary: dfn
-        ? `全文防御率 ${(dfn.rate * 100).toFixed(1)}%（目标正文 ≤ ${Math.round(targetBody * 100)}%），否定式免责 ${disclaimerCount} 处`
-        : "本次未勾选防御性语言检查（展示基准参考值）",
+        ? `全文防御率 ${(dfn.rate * 100).toFixed(1)}%（目标正文 ≤ ${Math.round(targetBody * 100)}%），免责句 ${disclaimerCount} 处`
+        : "本次未勾选防御性语言检查",
     },
     {
       key: "distinctiveness",
-      label: "原创区分度与去套话",
+      label: "去套话与降重",
       weight: 0.20,
       score: distScore,
       tone: distScore >= 80 ? "good" : distScore >= 65 ? "warn" : "bad",
       summary: dup
-        ? `总重复率 ${(dup.total * 100).toFixed(1)}%（逐字 ${(dup.exact * 100).toFixed(1)}% / 改写 ${(dup.paraphrase * 100).toFixed(1)}%），常见模板套话 ${tmpl.total} 句`
-        : `单篇去套话诊断：检出高频模板套话 ${tmpl.total} 句（占比 ${(tmplRate * 100).toFixed(1)}%，未提供比对库）`,
+        ? `总重复率 ${(dup.total * 100).toFixed(1)}%（逐字 ${(dup.exact * 100).toFixed(1)}% / 改写 ${(dup.paraphrase * 100).toFixed(1)}%），常见套话 ${tmpl.total} 句`
+        : `检出常见套话 ${tmpl.total} 句（占比 ${(tmplRate * 100).toFixed(1)}%，未放比对库）`,
     },
     {
       key: "structure",
-      label: "数模结构完备度",
+      label: "章节完整度",
       weight: 0.15,
       score: structScore,
       tone: structScore >= 80 ? "good" : structScore >= 65 ? "warn" : "bad",
-      summary: `7 项数模核心模块已齐备 ${struct.pillars.filter(p => p.status === "ok").length} 项、部分具备 ${struct.pillars.filter(p => p.status === "partial").length} 项${struct.hasSensitivity ? "，含灵敏度/稳健性检验" : "，缺少灵敏度/稳健性检验"}`,
+      summary: `7 个常用部分已有 ${struct.pillars.filter(p => p.status === "ok").length} 个、半全 ${struct.pillars.filter(p => p.status === "partial").length} 个${struct.hasSensitivity ? "，含灵敏度检验" : "，缺灵敏度检验"}`,
     },
     {
       key: "rigor_expr",
-      label: "定量支撑与精炼度",
+      label: "数据与句子长短",
       weight: 0.15,
       score: exprScore,
       tone: exprScore >= 80 ? "good" : exprScore >= 65 ? "warn" : "bad",
-      summary: `定量结果覆盖 ${(quantRate * 100).toFixed(0)}% 句子，超长句 ${styleDiag.longCount} 句，虚化冗余表达 ${styleDiag.bloatCount} 处`,
+      summary: `${(quantRate * 100).toFixed(0)}% 的句子有具体数字，超长句 ${styleDiag.longCount} 句，啰嗦搭配 ${styleDiag.bloatCount} 处`,
     },
   ];
 
@@ -381,58 +381,58 @@ export function analyzeReadiness(doc, dup = null, dfn = null, opts = {}) {
   if (!absSentences.length) {
     priorities.push({
       severity: "high",
-      title: "补充标准独立摘要与关键词",
-      detail: "未识别到以 Keywords / 关键词 收尾的独立摘要。竞赛首轮评审高度依赖一页纸摘要，请单独列出问题切入、模型名称、核心数值结论与稳健性表现。",
+      title: "补上独立的摘要和关键词",
+      detail: "没识别到以“关键词 / Keywords”结尾的摘要。评委第一眼先看摘要，建议单独把问题、模型名字、算出的数据和检验结果写清楚。",
     });
   } else {
     if (absQuantCount === 0) {
       priorities.push({
         severity: "high",
-        title: "摘要缺少具体数值结论",
-        detail: "摘要中未检出定量指标或求解数值。建议把正文最核心的最优值、误差率、提升比例或时间成本直接写进摘要后半段。",
+        title: "摘要里没写具体数字",
+        detail: "摘要里没有具体结果数值。建议把算出来的最优值、误差、节省比例或耗时直接写进摘要。",
       });
     }
     if (!absHasModel) {
       priorities.push({
         severity: "medium",
-        title: "摘要未显式点明建模方法名称",
-        detail: "摘要应直接亮出各问采用的具体模型或算法名称，避免只写“建立了数学模型进行分析”。",
+        title: "摘要没写出具体模型名字",
+        detail: "别只写“建立了数学模型进行分析”，直接写出每一问用了什么模型或算法。",
       });
     }
     if (absDisclaimers > 0 || (absDefRate != null && absDefRate > targetSummary)) {
       priorities.push({
         severity: "high",
-        title: `清理摘要中的自我设限语句（当前 ${Math.round((absDefRate || 0) * 100)}%，目标 ≤ ${Math.round(targetSummary * 100)}%）`,
-        detail: "摘要出现“并非预测/仅为示意”等免责会直接削弱评委第一印象，建议改为正面陈述模型能力与验证表现，仅保留一句核心适用边界。",
+        title: `去掉摘要里拆自己台的免责句（当前 ${Math.round((absDefRate || 0) * 100)}%，目标 ≤ ${Math.round(targetSummary * 100)}%）`,
+        detail: "摘要里写“并非预测/仅为示意”很影响第一印象，改成直接写模型算出了什么，最多留一句适用前提。",
       });
     }
   }
   if (dfn && disclaimerCount > 1) {
     priorities.push({
       severity: "high",
-      title: `收拢全文 ${disclaimerCount} 处否定式免责`,
-      detail: "多处重复声明“结果不代表/无法验证”会让论证显得心虚。请改为“结论（带数字）→ 验证依据 → 灵敏度边界”，并将局限统一收拢至模型评价章节。",
+      title: `收一收全文 ${disclaimerCount} 处免责声明`,
+      detail: "到处写“结果不代表/无法验证”会显得没底气。改成“结论（带数字）→ 证据 → 扰动后稳不稳”，局限统一放到模型优缺点一节。",
     });
   }
   if (dup && dup.total >= 0.15) {
     priorities.push({
       severity: dup.total >= 0.25 ? "high" : "medium",
-      title: `降低与比对库的文本重合（总重复率 ${(dup.total * 100).toFixed(1)}%）`,
-      detail: "优先重写逐字重复段与高相似方法铺垫段：改用问题驱动结构，写出本队选择该模型/参数的理由及具体实验对象。",
+      title: `改写和比对库撞车的段落（总重复率 ${(dup.total * 100).toFixed(1)}%）`,
+      detail: "重点改逐字重复和高相似的方法铺垫段：多写为什么选这个模型和参数，少抄通用背景。",
     });
   }
   if (!struct.hasSensitivity && !shortSample) {
     priorities.push({
       severity: "high",
-      title: "补充灵敏度与稳健性检验模块",
-      detail: "未检出关键参数扰动或稳健性分析章节。数模竞赛中缺少灵敏度检验极易失分，建议补充关键参数 ±5%~±10% 扰动下的指标变化。",
+      title: "补上灵敏度或稳健性检验",
+      detail: "没看到参数改动后的结果变化分析。数模论文缺这一块很容易丢分，建议测一下关键参数浮动 ±5%~±10% 时结果变不变。",
     });
   }
   if (tmpl.total >= 3 || styleDiag.bloatCount >= 4 || styleDiag.longCount >= 3) {
     priorities.push({
       severity: "medium",
-      title: `精炼套话与冗长句（套话 ${tmpl.total} 句 · 虚化表达 ${styleDiag.bloatCount} 处 · 超长句 ${styleDiag.longCount} 句）`,
-      detail: "删去“值得注意的是/综上所述/起着至关重要的作用”等空泛过渡，将“进行分析/进行建模”改为直接动词，并拆分超过 1 行的复合长句。",
+      title: `删套话、拆长句（套话 ${tmpl.total} 句 · 啰嗦写法 ${styleDiag.bloatCount} 处 · 超长句 ${styleDiag.longCount} 句）`,
+      detail: "删掉“值得注意的是/综上所述/起着至关重要的作用”，把“进行分析/进行建模”直接改成具体动作，太长的句子拆成两句。",
     });
   }
 
@@ -463,6 +463,6 @@ export function analyzeReadiness(doc, dup = null, dfn = null, opts = {}) {
       bloatCount: styleDiag.bloatCount,
       bloatItems: styleDiag.bloatItems,
     },
-    notice: "数模自查就绪度基于可读文本的结构、定量密度、立论口径与去套话程度做本地规则体检，不代表模型推导正确性或竞赛获奖预测。",
+    notice: "自查总分按章节是否齐全、有没有数据支撑、免责多不多、套话重不重在本地自动打分，只供改稿参考，不判断数学对错或能否获奖。",
   };
 }

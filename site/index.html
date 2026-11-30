@@ -247,11 +247,11 @@ footer code{font:12px var(--mono);color:var(--cyan);background:rgba(45,226,230,.
 .chat-textarea{flex:1;font:inherit;border:1px solid var(--line);padding:10px 12px;background:var(--panel);color:var(--ink);resize:vertical;min-height:72px;border-radius:0;font-size:13.5px}
 .chat-textarea:focus{outline:2px solid var(--cyan);outline-offset:1px}
 </style>
-<link rel="stylesheet" href="studio.css?v=score12">
-<link rel="stylesheet" href="appearance.css?v=score12">
-<link rel="stylesheet" href="noir.css?v=score12">
-<link rel="stylesheet" href="scene.css?v=score12">
-<script src="appearance.js?v=score12"></script>
+<link rel="stylesheet" href="studio.css?v=score13">
+<link rel="stylesheet" href="appearance.css?v=score13">
+<link rel="stylesheet" href="noir.css?v=score13">
+<link rel="stylesheet" href="scene.css?v=score13">
+<script src="appearance.js?v=score13"></script>
   
 <!-- KaTeX: LaTeX 公式渲染 -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
@@ -343,12 +343,12 @@ footer code{font:12px var(--mono);color:var(--cyan);background:rgba(45,226,230,.
           <div class="hint">前两项在浏览器本地完成，不花钱。逻辑、幻觉风险和学术润色指导需要填写 API Key 并选择模型，论文内容会发送给所选服务商。</div>
         </div>
         <div>
-          <label class="f">提示词改稿重点（结果页可随时切换）</label>
-          <div class="prompt-mode-select" id="promptModeBox" role="radiogroup" aria-label="提示词改稿重点">
-            <label class="pm-option"><input type="radio" name="promptMode" value="comprehensive" checked><span><b>综合提分改稿</b><small>摘要冲刺 + 底气增强 + 去套话与长句精炼</small></span></label>
-            <label class="pm-option"><input type="radio" name="promptMode" value="abstract"><span><b>摘要专项冲刺</b><small>按首轮盲审标准四段式重构一页纸摘要</small></span></label>
-            <label class="pm-option"><input type="radio" name="promptMode" value="deai"><span><b>去套话与降重重写</b><small>清除模板腔、虚化动词与高相似段落</small></span></label>
-            <label class="pm-option"><input type="radio" name="promptMode" value="confidence"><span><b>立论底气与消敏</b><small>删减自我否定免责，收拢假设与灵敏度边界</small></span></label>
+          <label class="f">想让 AI 重点改哪块（出结果后也能随时换）</label>
+          <div class="prompt-mode-select" id="promptModeBox" role="radiogroup" aria-label="想让 AI 重点改哪块">
+            <label class="pm-option"><input type="radio" name="promptMode" value="comprehensive" checked><span><b>全面优化</b><small>摘要、免责句、套话和长难句一起改</small></span></label>
+            <label class="pm-option"><input type="radio" name="promptMode" value="abstract"><span><b>重点改摘要</b><small>重写摘要，亮出模型名、关键数字和结论</small></span></label>
+            <label class="pm-option"><input type="radio" name="promptMode" value="deai"><span><b>去套话与降重</b><small>删掉 AI 味套话，改写和别人撞车的句子</small></span></label>
+            <label class="pm-option"><input type="radio" name="promptMode" value="confidence"><span><b>少写免责、更有底气</b><small>去掉满篇“可能/仅为示意”，把局限集中写清</small></span></label>
           </div>
         </div>
         <div>
@@ -555,9 +555,9 @@ footer code{font:12px var(--mono);color:var(--cyan);background:rgba(45,226,230,.
   <p class="appearance-status" role="status" aria-live="polite"></p>
   <div class="appearance-footer"><button type="button" class="btn" data-reset-appearance>恢复默认</button><button type="button" class="btn primary" data-appearance-done>完成</button></div>
 </dialog>
-<script type="module" src="scene.js?v=score12"></script>
-<script type="module" src="app.js?v=score12"></script>
-<script type="module" src="chat.js?v=score12"></script>
+<script type="module" src="scene.js?v=score13"></script>
+<script type="module" src="app.js?v=score13"></script>
+<script type="module" src="chat.js?v=score13"></script>
 
 <script>
 function initKaTeX() {

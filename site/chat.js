@@ -1,5 +1,5 @@
 // chat.js — AI 对话与提示词进一步优化（支持按检测记录持久化与本地转发）
-import { net, authHeaders } from './engine.js?v=score12';
+import { net, authHeaders } from './engine.js?v=score13';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
