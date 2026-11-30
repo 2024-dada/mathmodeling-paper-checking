@@ -247,11 +247,11 @@ footer code{font:12px var(--mono);color:var(--cyan);background:rgba(45,226,230,.
 .chat-textarea{flex:1;font:inherit;border:1px solid var(--line);padding:10px 12px;background:var(--panel);color:var(--ink);resize:vertical;min-height:72px;border-radius:0;font-size:13.5px}
 .chat-textarea:focus{outline:2px solid var(--cyan);outline-offset:1px}
 </style>
-<link rel="stylesheet" href="studio.css?v=conversation1">
-<link rel="stylesheet" href="appearance.css?v=3">
-<link rel="stylesheet" href="noir.css?v=1">
-<link rel="stylesheet" href="scene.css?v=1">
-<script src="appearance.js?v=4"></script>
+<link rel="stylesheet" href="studio.css?v=score12">
+<link rel="stylesheet" href="appearance.css?v=score12">
+<link rel="stylesheet" href="noir.css?v=score12">
+<link rel="stylesheet" href="scene.css?v=score12">
+<script src="appearance.js?v=score12"></script>
   
 <!-- KaTeX: LaTeX 公式渲染 -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
@@ -270,17 +270,25 @@ footer code{font:12px var(--mono);color:var(--cyan);background:rgba(45,226,230,.
     <a href="#upload" aria-current="location"><span>01</span>放入论文</a>
     <a href="#detectionSettings"><span>02</span>检测设置</a>
     <a href="#modelSettings"><span>03</span>模型与服务商</a>
-    <a href="#results"><span>04</span>指标与提示词</a>
-    <a href="#history"><span>05</span>最近查询</a>
+    <a href="#results"><span>04</span>体检与提示词</a>
+    <a href="#chatSection" id="navChat" hidden><span>05</span>对话完善</a>
+    <a href="#history"><span>06</span>最近查询</a>
   </nav></div>
-  <div class="nav-bottom"><button class="btn appearance-trigger" data-open-appearance aria-haspopup="dialog">◐ 界面设置</button><p>论文在浏览器本地解析。<br>按需接入模型，逐轮查看修改依据。</p></div>
+  <div class="nav-bottom">
+    <button class="btn concise-trigger" type="button" data-toggle-concise aria-pressed="false">▤ <span data-concise-label>简洁模式</span></button>
+    <button class="btn appearance-trigger" type="button" data-open-appearance aria-haspopup="dialog">◐ 界面与画质</button>
+    <p>论文在浏览器本地解析。<br>含五维数模体检、重复率与分级提示词。</p>
+  </div>
 </aside>
 <div class="wrap" id="top">
   <header>
     <h1 class="logo">papersim</h1>
-    <span class="tagline">数模论文自查：<b>重复率</b>、<b>防御性语言率</b>，并生成专项优化提示词</span>
-    <button class="btn appearance-trigger" data-open-appearance aria-haspopup="dialog">◐ 界面设置</button>
-    <a class="gh" href="https://github.com/2024-dada/mathmodeling-paper-checking" target="_blank" rel="noopener">GitHub</a>
+    <span class="tagline">数模论文自查：<b>五维体检评分</b>、<b>重复率</b>、<b>防御性语言</b>与分级优化提示词</span>
+    <div class="header-tools">
+      <button class="btn concise-trigger" type="button" data-toggle-concise aria-pressed="false" title="收起横幅与次要说明，聚焦核心检测流程">▤ <span data-concise-label>简洁模式</span></button>
+      <button class="btn appearance-trigger" type="button" data-open-appearance aria-haspopup="dialog">◐ 界面与画质</button>
+      <a class="gh" href="https://github.com/2024-dada/mathmodeling-paper-checking" target="_blank" rel="noopener">GitHub</a>
+    </div>
   </header>
   <section class="hero">
     <div class="eyebrow">PAPERSIM / WRITING OBSERVATORY</div>
@@ -333,6 +341,15 @@ footer code{font:12px var(--mono);color:var(--cyan);background:rgba(45,226,230,.
             <label class="check"><input type="checkbox" data-check="polish"><span>学术润色指导提示词 · 语言质量评分<small>附独立语言综合估评（100分、5分刻度；另调用一次模型），缺页时依据足够的可读内容估评，并标明范围。结合 Humanizer 31 类检查、学术写作与 GPT Academic 基础提示词，强调问题、方法、结果与依据，区分必要修正和可选优化；生成指导，不直接改稿</small></span></label>
           </div>
           <div class="hint">前两项在浏览器本地完成，不花钱。逻辑、幻觉风险和学术润色指导需要填写 API Key 并选择模型，论文内容会发送给所选服务商。</div>
+        </div>
+        <div>
+          <label class="f">提示词改稿重点（结果页可随时切换）</label>
+          <div class="prompt-mode-select" id="promptModeBox" role="radiogroup" aria-label="提示词改稿重点">
+            <label class="pm-option"><input type="radio" name="promptMode" value="comprehensive" checked><span><b>综合提分改稿</b><small>摘要冲刺 + 底气增强 + 去套话与长句精炼</small></span></label>
+            <label class="pm-option"><input type="radio" name="promptMode" value="abstract"><span><b>摘要专项冲刺</b><small>按首轮盲审标准四段式重构一页纸摘要</small></span></label>
+            <label class="pm-option"><input type="radio" name="promptMode" value="deai"><span><b>去套话与降重重写</b><small>清除模板腔、虚化动词与高相似段落</small></span></label>
+            <label class="pm-option"><input type="radio" name="promptMode" value="confidence"><span><b>立论底气与消敏</b><small>删减自我否定免责，收拢假设与灵敏度边界</small></span></label>
+          </div>
         </div>
         <div>
           <label class="f">改写相似阈值</label>
@@ -425,58 +442,123 @@ footer code{font:12px var(--mono);color:var(--cyan);background:rgba(45,226,230,.
     <div class="pdf-download"><div><h3>把结果带走</h3><p>本次参数、全部指标、判定依据和优化提示词，合并为一份 PDF。浏览器本地生成，直接下载。</p></div><button class="btn primary" id="dlPdf" disabled>一键下载 PDF 报告 ↓</button></div>
   </section>
 
-  <section class="card" id="history" aria-label="最近查询">
-    <div class="history-head"><h2><span class="n">5</span>最近查询</h2><button class="btn sm" id="histClear" hidden>清空历史</button></div>
-    <p class="desc">最近 10 次检测结果只保存在这台电脑的浏览器里，不会上传。点“查看”可以重新打开当时的完整结果。</p>
-    <div id="histList"><p class="none">还没有查询记录。完成一次检测后会自动保存在这里。</p></div>
-  </section>
-
-  <footer>
-    <p><b>指标说明。</b>总重复率是与比对库逐字重复（连续 8 个英文词或 13 个汉字）和改写相似（句子相似度不低于阈值）的词数占全文的比例；与赛题原文相同的部分单列，不计入。防御性语言率是防御性句数占总句数的比例：按否定式免责、对照纠偏、局限声明、范围限定、模糊限定 5 类打分，总分不低于 1 的句子算防御性句。</p>
-    <p><b>服务商不允许网页直接调用时</b>，页面会提示“浏览器无法访问”。可以换一家服务商、填写支持跨域的中转地址，或者用本地版：<code>pip install -e .</code> 后运行 <code>papersim-web</code>，界面相同，API 请求经本机转发。</p>
-    <p>本工具用于自查和改进写作。竞赛要求如实披露 AI 使用，请在论文的 AI 使用报告中说明。</p>
-  
-  <!-- === 06 AI 对话与提示词优化 === -->
+  <!-- === 05 AI 对话与提示词优化 === -->
   <section class="card" id="chatSection" style="display:none;" aria-label="与 AI 进一步完善提示词">
     <div class="chat-hd">
-      <h2><span class="n">6</span>与 AI 进一步完善</h2>
+      <h2><span class="n">5</span>与 AI 进一步完善提示词</h2>
       <span id="chatModelInfo" class="chat-model-badge"></span>
     </div>
-    <p class="desc">检测完成后，在这里和已选的 AI 继续交流，让它根据你的具体要求进一步优化上方生成的优化提示词。对话历史会在新一次检测后自动重置。按 <kbd>Ctrl+Enter</kbd> 发送。</p>
+    <p class="desc">检测完成后，在这里和已选模型继续交流，根据你的具体要求定制优化提示词。按 <kbd>Ctrl+Enter</kbd> 发送。</p>
     <div id="chatMessages" class="chat-messages" aria-live="polite" aria-label="对话记录"></div>
     <div class="chat-input-row">
-      <textarea id="chatInput" class="chat-textarea" rows="3" placeholder="告诉 AI 你想怎么改进提示词，例如：让语气更正式 / 重点突出公式推导部分 / 增加对图表引用的建议…"></textarea>
+      <textarea id="chatInput" class="chat-textarea" rows="3" placeholder="告诉模型你想怎么强化提示词，例如：重点压缩摘要篇幅到 320 词以内 / 强化灵敏度检验部分 / 改成更克制的学术期刊口吻…"></textarea>
       <button class="btn primary" id="chatSend">发送</button>
     </div>
     <div id="chatStatus" class="log" role="status" aria-live="polite"></div>
   </section>
 
-</footer>
+  <section class="card" id="history" aria-label="最近查询">
+    <div class="history-head"><h2><span class="n">6</span>最近查询</h2><button class="btn sm" id="histClear" hidden>清空历史</button></div>
+    <p class="desc">最近 10 次检测结果只保存在这台电脑的浏览器里，不会上传。点“查看”可以重新打开当时的完整结果。</p>
+    <div id="histList"><p class="none">还没有查询记录。完成一次检测后会自动保存在这里。</p></div>
+  </section>
+
+  <footer>
+    <p><b>指标说明。</b>五维数模就绪度综合评估摘要含金量、立论底气、原创区分度、数模结构完备度与定量精炼度（0–100，仅作自查参考，不代表获奖预测）。总重复率是与比对库逐字重复（连续 8 个英文词或 13 个汉字）和改写相似的词数占全文的比例；与赛题原文相同的部分单列不计入。防御性语言率按否定式免责、对照纠偏、局限声明、范围限定、模糊限定 5 类打分。</p>
+    <p><b>服务商不允许网页直接调用时</b>，页面会提示“浏览器无法访问”。可以换一家服务商、填写支持跨域的中转地址，或者用本地版：<code>pip install -e .</code> 后运行 <code>papersim-web</code>，界面相同，API 请求经本机转发。</p>
+    <p>本工具用于自查和改进写作。竞赛要求如实披露 AI 使用，请在论文的 AI 使用报告中说明。</p>
+  </footer>
 </div>
 
-
 <dialog id="appearanceDialog" class="appearance-dialog" aria-labelledby="appearanceTitle">
-  <div class="appearance-heading"><h2 id="appearanceTitle">界面设置</h2><button type="button" data-close-appearance aria-label="关闭界面设置">×</button></div>
-  <p class="appearance-intro">为你的阅读习惯调整工作台。设置即时生效，自动保存在当前浏览器，不影响检测参数。</p>
-  <fieldset><legend>选择主题</legend><div class="theme-options"><label class="theme-choice"><input type="radio" name="theme" value="porcelain"><span><span class="theme-swatches"><i style="background:#c8d5e4"></i><i style="background:#326aac"></i><i style="background:#20354b"></i></span><b>雾蓝灰</b></span><small>柔和蓝灰 · 清晰背景</small></label><label class="theme-choice"><input type="radio" name="theme" value="jade"><span><span class="theme-swatches"><i style="background:#f1f7f4"></i><i style="background:#277867"></i><i style="background:#1e3e35"></i></span><b>青瓷绿</b></span><small>柔和青绿 · 久读舒适</small></label><label class="theme-choice"><input type="radio" name="theme" value="paper"><span><span class="theme-swatches"><i style="background:#faf7f0"></i><i style="background:#8b642d"></i><i style="background:#40392b"></i></span><b>暖纸金</b></span><small>温暖纸色 · 简洁沉静</small></label><label class="theme-choice"><input type="radio" name="theme" value="harbor"><span><span class="theme-swatches"><i style="background:#060a13"></i><i style="background:#6fe7fb"></i><i style="background:#eef4ff"></i></span><b>科研港夜色（默认）</b></span><small>夜景玻璃 · 冷光点缀</small></label><label class="theme-choice"><input type="radio" name="theme" value="system"><span><span class="theme-swatches"><i style="background:#c8d5e4"></i><i style="background:#131f30"></i><i style="background:#326aac"></i></span><b>跟随系统</b></span><small>根据设备外观切换明暗</small></label></div></fieldset>
-  <fieldset><legend>阅读与布局</legend><div class="appearance-controls">
-    <label><span class="control-title">字号<output id="appearanceSizeValue">16 px</output></span><input type="range" name="size" min="15" max="20" step="1" aria-label="界面字号"></label>
-    <label><span class="control-title">行距<output id="appearanceLeadingValue">1.8</output></span><input type="range" name="leading" min="1.5" max="2.2" step="0.1" aria-label="阅读行距"></label>
-    <label>正文字体<select name="font"><option value="sans">清晰黑体</option><option value="serif">书卷宋体</option></select></label>
-    <label>内容宽度<select name="width"><option value="focus">专注 · 窄版</option><option value="standard">标准 · 均衡</option><option value="wide">宽屏 · 展开</option></select></label>
-    <label>信息密度<select name="density"><option value="comfortable">舒适留白</option><option value="compact">紧凑布局</option></select></label>
-    <label><span class="control-title">背景强度<output id="appearanceBackgroundValue">62%</output></span><input type="range" name="background" min="0" max="100" step="1" aria-label="背景强度"></label>
-  </div></fieldset>
-  <div class="appearance-checks"><label><input type="checkbox" name="contrast">增强文字对比</label><label><input type="checkbox" name="motion">减少动效</label></div>
-  <p class="appearance-status" role="status" aria-live="polite"></p>
-  <div class="appearance-footer"><button class="btn" data-reset-appearance>恢复默认</button><button class="btn primary" data-appearance-done>完成</button></div>
-</dialog>
-<script type="module" src="scene.js?v=1"></script>
-<script type="module" src="app.js?v=scope11"></script>
-  
-<script type="module" src="chat.js?v=1"></script>
+  <div class="appearance-heading">
+    <h2 id="appearanceTitle">界面与画质设置</h2>
+    <span class="appearance-summary-badge" id="appearanceCurrentSummary">科研港夜色 · 高清标准</span>
+    <button type="button" data-close-appearance aria-label="关闭界面设置">×</button>
+  </div>
+  <p class="appearance-intro">自由切换主题画卷、四档渲染画质、排版尺度与简洁模式。所有设置即时生效，仅保存在本机浏览器。</p>
 
-  
+  <div class="ap-tabs" role="tablist" aria-label="界面设置分类">
+    <button type="button" class="ap-tab on" role="tab" aria-selected="true" data-ap-tab="themes">主题画卷</button>
+    <button type="button" class="ap-tab" role="tab" aria-selected="false" data-ap-tab="graphics">画质与背景</button>
+    <button type="button" class="ap-tab" role="tab" aria-selected="false" data-ap-tab="typography">排版与布局</button>
+    <button type="button" class="ap-tab" role="tab" aria-selected="false" data-ap-tab="assist">浏览与辅助</button>
+  </div>
+
+  <div class="ap-pane" data-ap-pane="themes">
+    <fieldset>
+      <legend>场景预设（保留当前所选主题）</legend>
+      <div class="preset-strip">
+        <button type="button" class="preset-btn" data-appearance-preset="cinema"><b>原画沉浸</b><small>极致原画 · 通透景深</small></button>
+        <button type="button" class="preset-btn" data-appearance-preset="review"><b>专注审稿</b><small>窄版舒适 · 大字精读</small></button>
+        <button type="button" class="preset-btn" data-appearance-preset="concise"><b>简洁速览</b><small>收起横幅 · 直达结果</small></button>
+        <button type="button" class="preset-btn" data-appearance-preset="eco"><b>极速省电</b><small>纯色实底 · 零动态负载</small></button>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>选择主题（平等陈列）</legend>
+      <div class="theme-options">
+        <label class="theme-choice"><input type="radio" name="theme" value="harbor"><span><span class="theme-swatches"><i style="background:#080e1a"></i><i style="background:#6fe7fb"></i><i style="background:#edf4ff"></i></span><b>科研港夜色</b></span><small>海港夜景 · 冷光玻璃</small></label>
+        <label class="theme-choice"><input type="radio" name="theme" value="cyber"><span><span class="theme-swatches"><i style="background:#0b081c"></i><i style="background:#2de2e6"></i><i style="background:#ff4fa3"></i></span><b>霓虹雨夜</b></span><small>赛博雨城 · 双色霓虹</small></label>
+        <label class="theme-choice"><input type="radio" name="theme" value="obsidian"><span><span class="theme-swatches"><i style="background:#0b0f17"></i><i style="background:#7cc4ff"></i><i style="background:#34d399"></i></span><b>曜石深空</b></span><small>无图静谧 · 夜间码字</small></label>
+        <label class="theme-choice"><input type="radio" name="theme" value="porcelain"><span><span class="theme-swatches"><i style="background:#c8d5e4"></i><i style="background:#2b64a6"></i><i style="background:#1d3147"></i></span><b>雾蓝灰</b></span><small>清朗蓝灰 · 日间工作台</small></label>
+        <label class="theme-choice"><input type="radio" name="theme" value="jade"><span><span class="theme-swatches"><i style="background:#eef6f2"></i><i style="background:#217362"></i><i style="background:#1b3b32"></i></span><b>青瓷绿</b></span><small>温润青绿 · 久读护眼</small></label>
+        <label class="theme-choice"><input type="radio" name="theme" value="paper"><span><span class="theme-swatches"><i style="background:#f8f4ec"></i><i style="background:#865d25"></i><i style="background:#3a3326"></i></span><b>暖纸金</b></span><small>书卷纸感 · 沉静审阅</small></label>
+        <label class="theme-choice"><input type="radio" name="theme" value="system"><span><span class="theme-swatches"><i style="background:#c8d5e4"></i><i style="background:#080e1a"></i><i style="background:#2b64a6"></i></span><b>跟随系统</b></span><small>随系统日夜自动切换</small></label>
+      </div>
+    </fieldset>
+  </div>
+
+  <div class="ap-pane" data-ap-pane="graphics" hidden>
+    <fieldset>
+      <legend>渲染画质挡位</legend>
+      <div class="quality-grid">
+        <label class="quality-choice"><input type="radio" name="quality" value="ultra"><span><b>极致原画</b></span><small>高倍率超清光影画布、细腻光学颗粒与深层毛玻璃折射</small></label>
+        <label class="quality-choice"><input type="radio" name="quality" value="high"><span><b>高清标准</b></span><small>30fps 动态场景光效与标准磨砂玻璃，兼顾观感与帧率</small></label>
+        <label class="quality-choice"><input type="radio" name="quality" value="balanced"><span><b>均衡流畅</b></span><small>保留高清静态背景，暂停连续光效重绘，空闲 GPU 零占用</small></label>
+        <label class="quality-choice"><input type="radio" name="quality" value="saver"><span><b>极速省电</b></span><small>关闭背景插画与透明模糊，纯色实底渲染，长文批处理最快</small></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>背景与材质细节</legend>
+      <div class="appearance-controls">
+        <label><span class="control-title">场景背景强度<output id="appearanceBackgroundValue">62%</output></span><input type="range" name="background" min="0" max="100" step="1" aria-label="背景强度"></label>
+        <label>面板材质质感<select name="glass"><option value="vivid">通透深景玻璃</option><option value="standard">标准磨砂半透</option><option value="solid">纯色高对比实底</option></select></label>
+      </div>
+    </fieldset>
+  </div>
+
+  <div class="ap-pane" data-ap-pane="typography" hidden>
+    <fieldset>
+      <legend>字号、字体与版心尺度</legend>
+      <div class="appearance-controls">
+        <label><span class="control-title">界面字号<output id="appearanceSizeValue">16 px</output></span><input type="range" name="size" min="14" max="20" step="1" aria-label="界面字号"></label>
+        <label><span class="control-title">阅读行距<output id="appearanceLeadingValue">1.8</output></span><input type="range" name="leading" min="1.5" max="2.2" step="0.1" aria-label="阅读行距"></label>
+        <label>正文字体风格<select name="font"><option value="sans">清晰无衬线黑体</option><option value="serif">书卷衬线宋体</option><option value="mono">等宽技术代码体</option></select></label>
+        <label>工作台版心宽度<select name="width"><option value="focus">专注窄栏（1020 px）</option><option value="standard">标准均衡（1280 px）</option><option value="wide">宽屏对照（1520 px）</option></select></label>
+        <label>卡片信息密度<select name="density"><option value="compact">紧凑速览</option><option value="comfortable">标准舒适</option><option value="spacious">舒朗留白</option></select></label>
+      </div>
+    </fieldset>
+  </div>
+
+  <div class="ap-pane" data-ap-pane="assist" hidden>
+    <fieldset>
+      <legend>简洁浏览与无障碍辅助</legend>
+      <div class="appearance-checks">
+        <label class="appearance-check-card"><input type="checkbox" name="concise"><span><b>简洁浏览模式</b><small>隐藏首屏横幅、卡片说明文字与页脚注释，一屏直达上传、设置与体检结果</small></span></label>
+        <label class="appearance-check-card"><input type="checkbox" name="contrast"><span><b>增强文字与边框对比度</b><small>加深正文墨色与控件分隔线，提升强光环境与投影仪展示清晰度</small></span></label>
+        <label class="appearance-check-card"><input type="checkbox" name="motion"><span><b>减少动态与平滑滚动</b><small>停用过渡动画、流光进度条与平滑滚动定位</small></span></label>
+      </div>
+    </fieldset>
+  </div>
+
+  <p class="appearance-status" role="status" aria-live="polite"></p>
+  <div class="appearance-footer"><button type="button" class="btn" data-reset-appearance>恢复默认</button><button type="button" class="btn primary" data-appearance-done>完成</button></div>
+</dialog>
+<script type="module" src="scene.js?v=score12"></script>
+<script type="module" src="app.js?v=score12"></script>
+<script type="module" src="chat.js?v=score12"></script>
+
 <script>
 function initKaTeX() {
   var opts = {
@@ -486,22 +568,36 @@ function initKaTeX() {
       {left: '\\(', right: '\\)', display: false},
       {left: '\\[', right: '\\]', display: true}
     ],
+    ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code', 'option'],
     throwOnError: false
   };
   function renderMath(el) {
-    if (typeof renderMathInElement !== 'undefined') {
+    if (el && typeof renderMathInElement === 'function') {
       renderMathInElement(el, opts);
     }
   }
-  renderMath(document.body);
-  var observer = new MutationObserver(function(mutations) {
-    mutations.forEach(function(m) {
-      m.addedNodes.forEach(function(node) {
-        if (node.nodeType === 1) renderMath(node);
+  var queue = new Set(), scheduled = false;
+  function flush() {
+    scheduled = false;
+    queue.forEach(function(node) { if (node.isConnected) renderMath(node); });
+    queue.clear();
+  }
+  ['#papers', '#chatMessages'].forEach(function(sel) {
+    var root = document.querySelector(sel);
+    if (!root) return;
+    renderMath(root);
+    new MutationObserver(function(mutations) {
+      mutations.forEach(function(m) {
+        m.addedNodes.forEach(function(node) {
+          if (node.nodeType === 1) queue.add(node);
+        });
       });
-    });
+      if (queue.size && !scheduled) {
+        scheduled = true;
+        requestAnimationFrame(flush);
+      }
+    }).observe(root, {childList: true, subtree: true});
   });
-  observer.observe(document.body, {childList: true, subtree: true});
 }
 </script>
 

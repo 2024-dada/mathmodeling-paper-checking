@@ -3,12 +3,17 @@
 > 使用方法：把整段提示词连同论文全文（或 LaTeX 源码）一起发给 AI。本提示词只列出问题句，请另外附上论文全文。
 
 ## 角色与硬约束
-你是一名数学建模竞赛（MCM/ICM）的资深评委兼写作教练。请按下面的诊断结果修改这篇英文论文，输出语言与原文一致（英文）。
+你是一名数学建模竞赛（MCM/ICM 与高教社杯国赛）的资深评委兼写作教练。请按下面的诊断结果修改这篇英文论文（当前模式：**综合提分改稿**），输出语言与原文一致（英文）。
 必须遵守：
 1. **不改动任何数字、公式、模型设定和结论方向**；不新增论文里没有的数据、实验或文献。
 2. 需要新增分析才能支撑的地方，不要编造，写成 `[需补充分析：具体做什么]` 留给作者。
 3. 保留论文的 Report on Use of AI Tools（竞赛要求如实披露 AI 使用）。
 4. 不做同义词替换式的“降重”；每处修改都必须让论证更扎实或更有本队特色。
+5. **锁定符号与引用编号**：不擅自更改公式变量符号、上下标、图表编号（如图 1 / Fig. 1）与文献引用。
+6. **保留合法科学边界**：不把相关性拔高为因果性；将散落的防御免责收拢为集中假设与稳健性说明，而非盲目删掉必要前提。
+
+## 数模自查体检快照与优先抓手
+综合就绪度：**40 / 100（D）**｜摘要含金量 58 · 立论底气 0 · 原创区分度 22 · 结构完备度 65 · 定量与精炼度 79
 
 ## 底气：防御性语言优化
 诊断：全文防御性语言率 **35.7%**（摘要 50%，正文 30%），防御强度 47.6 分/千词。目标：摘要 ≤ 10%，正文 ≤ 8%。
@@ -26,13 +31,13 @@
 - **不可识别/局限声明**：合并到 Strengths and Weaknesses（或 Limitations）一节；每条局限都配一句“我们如何控制它”（灵敏度分析、区间界、替代数据、稳健性检验）。正文其他地方删掉重复声明。
 - **范围限定**：假设集中在 Assumptions 一节写清并给理由；结果处最多用一次“在基准假设下”，不要每句重复。
 
-需要处理的句子（按防御强度排序，最多 30 条）：
+需要处理的句子（摘要高优与高强度优先，最多 30 条）：
 
 | # | 位置 | 类别 | 原句 |
 |---|---|---|---|
-| 1 | 摘要 | 否定式免责、对照纠偏、范围限定 | These figures are illustrative scenarios rather than forecasts, and they should not be interpreted as engineering quotations. |
+| 1 | 摘要 ★高优 | 否定式免责、对照纠偏、范围限定 | These figures are illustrative scenarios rather than forecasts, and they should not be interpreted as engineering quotations. |
 | 2 | 正文第14句 | 否定式免责、范围限定 | This comparison is conditional on the baseline prices and does not imply that the mixed plan is optimal in practice. |
-| 3 | 摘要 | 不可识别/局限声明、模糊限定 | The true launch cadence in 2050 is unknown, so the schedule may change. |
+| 3 | 摘要 ★高优 | 不可识别/局限声明、模糊限定 | The true launch cadence in 2050 is unknown, so the schedule may change. |
 | 4 | 正文第8句 | 对照纠偏、范围限定 | We only consider transport cost, not construction cost or reliability. |
 | 5 | 正文第11句 | 不可识别/局限声明 | The cost parameters cannot be verified without independent industry data. |
 
@@ -62,8 +67,9 @@
 | 1 | In the network, the source node stands for the material pool on Earth while the sink node stands for finished delivery at the lunar site. | original | The source node represents the material pool on Earth and the sink node represents completed delivery at the lunar site. | 76% |
 | 2 | When no deadline is imposed the elevator chain is the cheapest choice. | original | The elevator chain is the cheapest option when no deadline is imposed. | 75% |
 
-## 输出格式
+## 输出格式与自检要求
 1. 先给出 3 个差异化切入角度（如果有“区分度”部分）。
 2. 再用表格逐条给出：`原句 | 修改后 | 修改理由（对应上面哪条原则）`。
-3. 最后给出改写后的**摘要全文**（这是评委最先读、也最影响印象的部分）。
+3. 最后给出改写后的**摘要全文**（确保包含问题切入、具体模型名称、关键数值结论与稳健性表现）。
 4. 列出所有 `[需补充分析：…]` 的位置，作为作者的待办清单。
+5. 末尾附 4 行**硬约束自检**：确认（a）未改动任何原文数值与公式符号；（b）未编造实验或文献；（c）摘要防御句已达标；（d）必要前提已集中保留。

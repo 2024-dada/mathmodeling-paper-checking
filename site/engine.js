@@ -1,4 +1,7 @@
 import { loadWritingResources, generateWritingGuidance } from "./writing-guidance.js?v=scope11";
+import { PROMPT_MODES, TEMPLATE_PATTERNS, analyzeReadiness, findBloatAndLongSentences } from "./readiness.js";
+
+export { PROMPT_MODES, analyzeReadiness };
 
 // papersim 浏览器端引擎：与 Python 版 papersim 算法一致（抽取清洗、重复率、防御性语言率、优化提示词）。
 // 浏览器和 Node 都可以 import。
@@ -333,15 +336,7 @@ export const LEVELS = [
 export const DEFAULT_LEVEL = 5;
 
 /* ============================== 提示词 ============================== */
-const AI_TEMPLATE = [
-  /\bit is worth (noting|mentioning)\b/i, /\bplays? an? (crucial|pivotal|vital|key|important) role\b/i,
-  /\bdelv(e|es|ing)\b/i, /\bin the realm of\b/i, /\b(comprehensive|holistic|multifaceted|intricate)\b/i,
-  /\brobust framework\b/i, /\bnovel (approach|framework|method)\b/i, /\bsheds? light on\b/i,
-  /\bpaves? the way\b/i, /\b(in conclusion|in summary|to summari[sz]e)\b/i, /\b(furthermore|moreover|additionally)\b/i,
-  /\bleverag(e|es|ing)\b/i, /\bunderscor(e|es|ing)\b/i, /\blandscape\b/i, /\bseamless(ly)?\b/i,
-  /\b(auditable|traceable|reproducible witness)\b/i, /\breconstruction consistency\b/i,
-  /值得注意的是/, /综上所述/, /具有重要(的)?意义/, /起着?至关重要的作用/, /深入探讨/, /全面(地)?(分析|探讨)/,
-];
+const AI_TEMPLATE = TEMPLATE_PATTERNS;
 const STRATEGY = {
   disclaimer: "遇到“这不是预测/估计”，改成正面陈述它**是什么**，并紧跟支撑它的验证数字。确实需要的边界声明，全文只在摘要留一句、在局限一节留一处。",
   contrast: "“A 而非 B”只保留全文最关键的一处；其余改成直接陈述 A 及其证据。",
@@ -349,23 +344,68 @@ const STRATEGY = {
   scope: "假设集中在 Assumptions 一节写清并给理由；结果处最多用一次“在基准假设下”，不要每句重复。",
   hedge: "may/likely/approximately 能量化就量化（区间、误差、弹性、扰动 ±x% 后结论是否改变），用检验结论替代“可能”。",
 };
+const MODE_BLUEPRINT = {
+  abstract: [
+    "## 摘要专项冲刺蓝图（评委首轮盲审视角）",
+    "本轮聚焦打磨竞赛最关键的一页纸摘要（Summary Sheet / 摘要），严格按四段递进结构重写：",
+    "1. **问题切入与挑战（1–2 句）**：点明核心约束与求解难点，不照抄赛题背景故事。",
+    "2. **建模机制与创新点（2–3 句）**：直接亮出各问具体模型/算法名称，并用半句交代为何适配该问题。",
+    "3. **核心定量结论（3–4 句）**：逐问给出原文已有的最优值、提升幅度、误差指标或关键转折点，杜绝空洞形容。",
+    "4. **稳健性与适用边界（1–2 句）**：用灵敏度检验或扰动表现收尾，删去“具有重要意义”等套话与多余免责。",
+    "",
+  ],
+  deai: [
+    "## 去套话与高区分度重写规范",
+    "本轮聚焦消除高频模板腔、机械过渡词与雷同段落结构：",
+    "- **砍掉机械连接词链**：避免段首连用“首先/其次/此外/综上所述”或 `Furthermore / Moreover / In conclusion`，改用逻辑因果或问题递进自然衔接。",
+    "- **消除虚化动词**：将“进行分析/进行建模/进行求解”直接改为具体动作（如“构建……规划模型”“拟合……分布”“求得最小割上界”）。",
+    "- **倒置平庸叙事**：把“背景铺垫 → 方法泛谈 → 结果罗列”改为“核心发现/结论前置 → 模型设定理由 → 指标对照”。",
+    "",
+  ],
+  confidence: [
+    "## 立论底气增强与边界收拢规范",
+    "本轮聚焦清理自我否定式免责，在不夸大事实的前提下建立清晰、硬朗的学术立论：",
+    "- **破坏性免责直接转正**：删去“仅为示意/不构成预测”式退缩表达，改为正面说明模型刻画的机制与条件输出。",
+    "- **前提假设集中管理**：把散落在结果段的“在……假设下/若不考虑……”统一移入假设章节，正文结果段只给直接推论。",
+    "- **模糊词改写为检验锚点**：将“可能/大概/或许”替换为原文已有的区间/误差数据；若原文尚无检验数据，保留原意并标注 `[需补充分析：关键参数 ±5% 灵敏度检验]`。",
+    "",
+  ],
+};
 const P = x => (x * 100).toFixed(1) + "%", P0 = x => x == null ? "—" : Math.round(x * 100) + "%";
 const q = (s, n = 260) => (s = s.trim()).length <= n ? s : s.slice(0, n) + "…";
 
-export function buildPrompt(doc, dup, dfn, lex, { level = null, targetSummary = 0.10, targetBody = 0.08, maxItems = 30, embedText = false } = {}) {
+export function buildPrompt(doc, dup, dfn, lex, { level = null, targetSummary = 0.10, targetBody = 0.08, maxItems = 30, embedText = false, mode = "comprehensive", readiness = null } = {}) {
   const lv = level ? LEVELS[level - 1] : null;
   if (lv) { targetSummary = lv.summary; targetBody = lv.body; }
   const cats = lex.categories;
-  const lang = /[一-鿿]{20,}/.test(doc.text) ? "中文" : "英文";
-  const L = [`# 论文专项优化提示词：${doc.name}`, "",
+  const isZh = /[一-鿿]{20,}/.test(doc.text);
+  const lang = isZh ? "中文" : "英文";
+  const modeInfo = PROMPT_MODES.find(m => m.id === mode) || PROMPT_MODES[0];
+  const rd = readiness || analyzeReadiness(doc, dup, dfn, { level: level || DEFAULT_LEVEL, targetSummary, targetBody });
+  const styleDiag = findBloatAndLongSentences(doc.sentences, isZh);
+
+  const titleSuffix = modeInfo.id === "comprehensive" ? "" : `（${modeInfo.label}）`;
+  const L = [`# 论文专项优化提示词：${doc.name}${titleSuffix}`, "",
     "> 使用方法：把整段提示词连同论文全文（或 LaTeX 源码）一起发给 AI。" + (embedText ? "本提示词已附全文。" : "本提示词只列出问题句，请另外附上论文全文。"), "",
     "## 角色与硬约束",
-    `你是一名数学建模竞赛（MCM/ICM）的资深评委兼写作教练。请按下面的诊断结果修改这篇${lang}论文，输出语言与原文一致（${lang}）。`,
+    `你是一名数学建模竞赛（MCM/ICM 与高教社杯国赛）的资深评委兼写作教练。请按下面的诊断结果修改这篇${lang}论文（当前模式：**${modeInfo.label}**），输出语言与原文一致（${lang}）。`,
     "必须遵守：",
     "1. **不改动任何数字、公式、模型设定和结论方向**；不新增论文里没有的数据、实验或文献。",
     "2. 需要新增分析才能支撑的地方，不要编造，写成 `[需补充分析：具体做什么]` 留给作者。",
     "3. 保留论文的 Report on Use of AI Tools（竞赛要求如实披露 AI 使用）。",
-    "4. 不做同义词替换式的“降重”；每处修改都必须让论证更扎实或更有本队特色。", ""];
+    "4. 不做同义词替换式的“降重”；每处修改都必须让论证更扎实或更有本队特色。",
+    "5. **锁定符号与引用编号**：不擅自更改公式变量符号、上下标、图表编号（如图 1 / Fig. 1）与文献引用。",
+    "6. **保留合法科学边界**：不把相关性拔高为因果性；将散落的防御免责收拢为集中假设与稳健性说明，而非盲目删掉必要前提。", ""];
+
+  L.push("## 数模自查体检快照与优先抓手",
+    `综合就绪度：**${rd.total} / 100（${rd.grade} · ${rd.label}）**｜` + rd.dimensions.map(d => `${d.label} ${d.score}`).join(" · "), "");
+  if (rd.priorities.length) {
+    L.push("本篇优先提分抓手：");
+    rd.priorities.forEach((p, idx) => L.push(`${idx + 1}. **${p.title}**：${p.detail}`));
+    L.push("");
+  }
+  if (MODE_BLUEPRINT[modeInfo.id]) L.push(...MODE_BLUEPRINT[modeInfo.id]);
+
   if (dfn && dfn.hits.length) {
     L.push("## 底气：防御性语言优化",
       `诊断：全文防御性语言率 **${P(dfn.rate)}**（摘要 ${P0(dfn.summary)}，正文 ${P0(dfn.body)}），防御强度 ${dfn.intensity.toFixed(1)} 分/千词。目标：摘要 ≤ ${P0(targetSummary)}，正文 ≤ ${P0(targetBody)}。`,
@@ -377,15 +417,20 @@ export function buildPrompt(doc, dup, dfn, lex, { level = null, targetSummary = 
       "- 摘要只保留一句最关键的适用范围声明，其余位置给出具体发现。", "", "分类改写策略：");
     const used = [...new Set(dfn.hits.flatMap(h => h.categories))].sort();
     for (const c of used) L.push(`- **${cats[c]?.label || c}**：${STRATEGY[c] || ""}`);
-    L.push("", `需要处理的句子（按防御强度排序，最多 ${maxItems} 条）：`, "", "| # | 位置 | 类别 | 原句 |", "|---|---|---|---|");
-    [...dfn.hits].sort((a, b) => b.score - a.score).slice(0, maxItems).forEach((h, k) => {
-      const zone = h.index < doc.summaryCutoff ? "摘要" : `正文第${h.index + 1}句`;
+    const sortedHits = [...dfn.hits].sort((a, b) => {
+      const aAbs = a.index < doc.summaryCutoff ? 1 : 0, bAbs = b.index < doc.summaryCutoff ? 1 : 0;
+      if (modeInfo.id === "abstract" && aAbs !== bAbs) return bAbs - aAbs;
+      return (b.score + bAbs * 0.35) - (a.score + aAbs * 0.35);
+    });
+    L.push("", `需要处理的句子（摘要高优与高强度优先，最多 ${maxItems} 条）：`, "", "| # | 位置 | 类别 | 原句 |", "|---|---|---|---|");
+    sortedHits.slice(0, maxItems).forEach((h, k) => {
+      const zone = h.index < doc.summaryCutoff ? "摘要 ★高优" : `正文第${h.index + 1}句`;
       L.push(`| ${k + 1} | ${zone} | ${h.categories.map(c => cats[c]?.label || c).join("、")} | ${q(h.text).replace(/\|/g, "/")} |`);
     });
     L.push("");
   }
   const tmpl = doc.sentences.map(s => [AI_TEMPLATE.map(r => (s.match(r) || [])[0]).filter(Boolean), s]).filter(x => x[0].length).slice(0, 15);
-  if ((dup && (dup.pairs.length || dup.exact > 0)) || tmpl.length) {
+  if ((dup && (dup.pairs.length || dup.exact > 0)) || tmpl.length || styleDiag.bloatItems.length || styleDiag.longItems.length) {
     L.push("## 区分度：去同质化", "大家用同一个 AI 写同一道题，表述和段落结构会高度趋同。评委一天看几十篇，雷同的段落会直接被略过。");
     if (dup) {
       const top = Object.entries(dup.bySource).slice(0, 3);
@@ -407,13 +452,24 @@ export function buildPrompt(doc, dup, dfn, lex, { level = null, targetSummary = 
         L.push("");
       }
     }
-    if (tmpl.length) { L.push("常见套话（换成具体内容或直接删除）：", ""); tmpl.forEach(([f, s]) => L.push(`- \`${f.join("`, `")}\` → ${q(s, 160)}`)); L.push(""); }
+    if (tmpl.length) { L.push("常见套话（换成具体内容或直接删除）：", ""); tmpl.forEach(([f, s]) => L.push(`- \`${[...new Set(f)].join("`, `")}\` → ${q(s, 160)}`)); L.push(""); }
+    if (styleDiag.bloatItems.length) {
+      L.push("虚化冗余表达（改为直接动词或精简定语）：", "");
+      styleDiag.bloatItems.slice(0, 6).forEach(it => L.push(`- 第${it.index + 1}句 \`${it.terms.join(" / ")}\` → ${q(it.text, 150)}`));
+      L.push("");
+    }
+    if (styleDiag.longItems.length) {
+      L.push(`超长复合句（超过 ${styleDiag.longThreshold} 词/字，建议拆分为“结论主句 + 支撑短句”）：`, "");
+      styleDiag.longItems.slice(0, 5).forEach(it => L.push(`- 第${it.index + 1}句（${it.length} 词/字）→ ${q(it.text, 160)}`));
+      L.push("");
+    }
   }
-  L.push("## 输出格式",
+  L.push("## 输出格式与自检要求",
     "1. 先给出 3 个差异化切入角度（如果有“区分度”部分）。",
     "2. 再用表格逐条给出：`原句 | 修改后 | 修改理由（对应上面哪条原则）`。",
-    "3. 最后给出改写后的**摘要全文**（这是评委最先读、也最影响印象的部分）。",
-    "4. 列出所有 `[需补充分析：…]` 的位置，作为作者的待办清单。", "");
+    "3. 最后给出改写后的**摘要全文**（确保包含问题切入、具体模型名称、关键数值结论与稳健性表现）。",
+    "4. 列出所有 `[需补充分析：…]` 的位置，作为作者的待办清单。",
+    "5. 末尾附 4 行**硬约束自检**：确认（a）未改动任何原文数值与公式符号；（b）未编造实验或文献；（c）摘要防御句已达标；（d）必要前提已集中保留。", "");
   if (embedText) L.push("## 附：论文全文", "", "```", doc.text, "```");
   return L.join("\n");
 }
@@ -718,9 +774,11 @@ export async function run({ docs, corpus = [], exclude = [], lex, opt = {}, clie
     }
   }
   await log("生成优化提示词…");
-  const prompts = [], suggestions = [], writing = Array(k).fill(null);
+  const prompts = [], suggestions = [], writing = Array(k).fill(null), readiness = [];
   for (let i = 0; i < k; i++) {
-    prompts.push(buildPrompt(docs[i], dup[i], dfn[i], lex, { level: opt.level ?? null, targetSummary: opt.targetSummary ?? 0.1, targetBody: opt.targetBody ?? 0.08, embedText: !!opt.embedText }));
+    const rd = analyzeReadiness(docs[i], dup[i], dfn[i], { level: opt.level ?? DEFAULT_LEVEL, targetSummary: opt.targetSummary ?? 0.1, targetBody: opt.targetBody ?? 0.08 });
+    readiness.push(rd);
+    prompts.push(buildPrompt(docs[i], dup[i], dfn[i], lex, { level: opt.level ?? null, targetSummary: opt.targetSummary ?? 0.1, targetBody: opt.targetBody ?? 0.08, embedText: !!opt.embedText, mode: opt.promptMode || "comprehensive", readiness: rd }));
     if (audits[i]) {
       const notes = ["\n\n## 专项检查待复核清单（风险提示，不是真伪鉴定）"];
       for (const kind of ["logic", "hallucination"]) for (const item of audits[i][kind] || []) notes.push(`- 原文：${item.quote}\n疑点：${item.issue}\n建议：${item.suggestion}（${item.status}）`);
@@ -742,5 +800,5 @@ export async function run({ docs, corpus = [], exclude = [], lex, opt = {}, clie
     } else suggestions.push(null);
   }
   await log("检测计算完成，正在整理报告…");
-  return { docs, dup, dfn, audits, writing, prompts, suggestions };
+  return { docs, dup, dfn, readiness, audits, writing, prompts, suggestions };
 }

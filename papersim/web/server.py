@@ -24,7 +24,7 @@ from ..report import write_csv, write_html, write_json
 
 SITE = Path(__file__).resolve().parents[2] / "site"      # 与 GitHub Pages 共用同一个前端
 MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
-        ".json": "application/json; charset=utf-8", ".css": "text/css; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml"}
+        ".json": "application/json; charset=utf-8", ".css": "text/css; charset=utf-8", ".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml"}
 ALLOWED = {".pdf", ".txt", ".md", ".tex"}
 JOBS = {}
 MAX_BODY = 300 * 1024 * 1024

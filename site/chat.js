@@ -1,4 +1,5 @@
-// chat.js — AI 对话与提示词进一步优化（支持按检测记录持久化）
+// chat.js — AI 对话与提示词进一步优化（支持按检测记录持久化与本地转发）
+import { net, authHeaders } from './engine.js?v=score12';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -141,9 +142,8 @@ async function send() {
   if (sendBtn) sendBtn.disabled = true;
   if (status) status.textContent = 'AI 思考中…';
   try {
-    const headers = { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };
-    if (base.includes('anthropic.com')) Object.assign(headers, { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' });
-    const resp = await fetch(`${base}/chat/completions`, {
+    const headers = authHeaders(base, key);
+    const resp = await net.fetch(`${base}/chat/completions`, {
       method: 'POST', headers,
       body: JSON.stringify({ model, temperature: 0.4, messages: chatHistory })
     });
@@ -169,6 +169,8 @@ function openChatForRun(runId) {
   const section = $('#chatSection');
   if (!section) return;
   section.style.display = 'block';
+  const navChat = $('#navChat');
+  if (navChat) navChat.hidden = false;
   currentRunId = runId || null;
   chatHistory = loadChat(currentRunId);
   const msgs = $('#chatMessages');
@@ -194,6 +196,8 @@ window.addEventListener('papersim:run-start', () => {
   chatHistory = [];
   const section = $('#chatSection');
   if (section) section.style.display = 'none';
+  const navChat = $('#navChat');
+  if (navChat) navChat.hidden = true;
   if ($('#chatMessages')) $('#chatMessages').innerHTML = '';
   if ($('#chatInput')) $('#chatInput').value = '';
   if ($('#chatStatus')) $('#chatStatus').textContent = '';

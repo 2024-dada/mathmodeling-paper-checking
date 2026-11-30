@@ -117,3 +117,15 @@ def test_level_changes_prompt():
     p1, p9 = build(s, None, f, LEX, level=1), build(s, None, f, LEX, level=9)
     assert "摘要 ≤ 2%" in p1 and "绝对自信" in p1
     assert "摘要 ≤ 25%" in p9 and "学术保守" in p9
+
+
+def test_readiness_and_prompt_modes():
+    from papersim.readiness import analyze_readiness
+    s, o = Document.load(EX / "suspect.txt"), Document.load(EX / "original.txt")
+    dup_s = check(s, [o])
+    dup_o = check(o, [s])
+    r_s = analyze_readiness(s, dup_s, analyze(s, LEX), level=5)
+    r_o = analyze_readiness(o, dup_o, analyze(o, LEX), level=5)
+    assert r_o["total"] > r_s["total"] + 15
+    p_abs = build(s, dup_s, analyze(s, LEX), LEX, level=5, mode="abstract", readiness=r_s)
+    assert "摘要专项冲刺蓝图" in p_abs and "数模自查体检快照" in p_abs

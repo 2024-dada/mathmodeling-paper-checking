@@ -1,5 +1,5 @@
-import * as E from "./engine.js?v=scope11";
-import { pdfToText } from "./pdftext.js?v=scope11";
+import * as E from "./engine.js?v=score12";
+import { pdfToText } from "./pdftext.js?v=score12";
 import { reportPdf } from "./reportpdf.js";
 import { docxToText } from "./docxtext.js";
 
@@ -184,6 +184,9 @@ function syncMode() {
 }
 document.querySelectorAll("#mode input").forEach(input => input.onchange = () => { syncMode(); render(); });
 $("#para").oninput = e => $("#paraV").textContent = (+e.target.value).toFixed(2);
+let promptMode = store.get("ps_prompt_mode") || "comprehensive";
+if (!E.PROMPT_MODES.some(m => m.id === promptMode)) promptMode = "comprehensive";
+document.querySelectorAll('#promptModeBox input[name="promptMode"]').forEach(input => { input.checked = input.value === promptMode; input.onchange = () => { if (input.checked) { promptMode = input.value; store.set("ps_prompt_mode", promptMode); } }; });
 
 /* ---------------- 下拉选择 ---------------- */
 function Combo(el, { placeholder, onChange }) {
@@ -425,7 +428,7 @@ $("#run").onclick = async () => {
   $("#dlPdf").disabled = true;
   $("#runSummary").innerHTML = '<h3>检测进行中</h3><p>本次完成后更新参数与结果。</p>';
   $("#papers").innerHTML = "";
-  const settings = { mode: mode || "全部", level, threshold: +$("#para").value,
+  const settings = { mode: mode || "全部", level, threshold: +$("#para").value, promptMode,
     embedText: false, model: chat.value || "未使用",
     review: selected.includes("def") && $("#oReview").checked && !$("#oReview").disabled,
     semantic: selected.includes("dup") && $("#oEmbed").checked && !$("#oEmbed").disabled,
@@ -463,7 +466,7 @@ $("#run").onclick = async () => {
     const res = await E.run({
       docs: got.papers, corpus: got.corpus, exclude: got.exclude, lex, client: useLLM ? configuredClient : null, log: say, progress: (done, total) => setProgress(30 + 60 * done / total),
       opt: {
-        only: settings.mode === "全部" ? null : settings.mode, paraThreshold: settings.threshold, level: settings.level,
+        only: settings.mode === "全部" ? null : settings.mode, paraThreshold: settings.threshold, level: settings.level, promptMode: settings.promptMode,
         embedText: settings.embedText, llmReview: settings.review,
         llmEmbed: settings.semantic, apply: settings.apply, logic: settings.logic, hallucination: settings.hallucination, polish: settings.polish,
       }
@@ -516,6 +519,43 @@ function highlightDef(sent, matches) {
   for (const [a, b, c] of matches) { if (a < pos) continue; out += esc(sent.slice(pos, a)) + `<mark style="background:${CAT_COLOR[c]}33;color:inherit;border-bottom:2px solid ${CAT_COLOR[c]}">${esc(sent.slice(a, b))}</mark>`; pos = b; }
   return out + esc(sent.slice(pos));
 }
+const FOLD_LIMIT = 16;
+function getReadiness(r, k) {
+  if (r.readiness && r.readiness[k]) return r.readiness[k];
+  const [tS, tB] = r.targets || [0.10, 0.08];
+  const rd = E.analyzeReadiness(r.docs[k], r.dup?.[k] || null, r.dfn?.[k] || null, { level: r.settings?.level || 5, targetSummary: tS, targetBody: tB });
+  if (!r.readiness) r.readiness = [];
+  r.readiness[k] = rd;
+  return rd;
+}
+function buildCardPrompt(r, k, modeId) {
+  const [tS, tB] = r.targets || [0.10, 0.08];
+  const rd = getReadiness(r, k);
+  let txt = E.buildPrompt(r.docs[k], r.dup?.[k], r.dfn?.[k], r.lex, { level: r.settings?.level ?? 5, targetSummary: tS, targetBody: tB, embedText: !!r.settings?.embedText, mode: modeId, readiness: rd });
+  const audit = r.audits?.[k];
+  if (audit) {
+    const notes = ["\n\n## 专项检查待复核清单（风险提示，不是真伪鉴定）"];
+    for (const kind of ["logic", "hallucination"]) for (const item of audit[kind] || []) notes.push(`- 原文：${item.quote}\n疑点：${item.issue}\n建议：${item.suggestion}（${item.status}）`);
+    txt += notes.join("\n");
+  }
+  return txt;
+}
+function readinessPanel(rd) {
+  if (!rd) return "";
+  const icon = { ok: "✓", partial: "◐", missing: "○" };
+  return `<section class="readiness-board" aria-label="数模论文五维自查评分卡">
+    <div class="rd-top">
+      <div class="rd-score-box">
+        <div class="rd-ring" data-tone="${esc(rd.tone)}" style="--pct:${rd.total}"><div class="rd-ring-inner"><b>${rd.total}</b><small>/ 100</small></div></div>
+        <div class="rd-grade-meta"><div class="rd-kicker">READINESS · ${esc(rd.grade)}</div><h4>${esc(rd.label)}</h4><p>${rd.shortSample ? "短样本节选体检 · " : ""}五维本地确定性自查指数</p></div>
+      </div>
+      <div class="rd-dims">${rd.dimensions.map(d => `<div class="rd-dim" data-tone="${esc(d.tone)}"><div class="rd-dim-hd"><span>${esc(d.label)} <small style="display:inline;color:var(--ink3)">(${Math.round(d.weight * 100)}%)</small></span><b>${d.score}</b></div><div class="rd-bar"><i style="width:${d.score}%"></i></div><small>${esc(d.summary)}</small></div>`).join("")}</div>
+    </div>
+    <div class="rd-pillars">${rd.pillars.map(p => `<span class="pillar-chip" data-status="${esc(p.status)}" title="${esc(p.detail)}"><i>${icon[p.status] || "·"}</i>${esc(p.label)}</span>`).join("")}</div>
+    ${rd.priorities.length ? `<div class="rd-priorities">${rd.priorities.map(p => `<div class="rd-prio" data-sev="${esc(p.severity)}"><span class="rd-prio-tag">${p.severity === "high" ? "高优抓手" : "提分建议"}</span><div><b>${esc(p.title)}</b>：${esc(p.detail)}</div></div>`).join("")}</div>` : ""}
+    <p class="rd-footnote">${esc(rd.notice)}</p>
+  </section>`;
+}
 function paperCard(r, k) {
   const { docs, dup, dfn, prompts, suggestions, lex, targets: [tS, tB] } = r;
   const doc = docs[k], d = dup[k], f = dfn[k], p = prompts[k], cats = lex.categories;
@@ -530,19 +570,20 @@ function paperCard(r, k) {
   const tabs = [["prompt", r.settings.polish ? "学术润色指导提示词" : "优化提示词"], ...(f ? [["defs", `防御句 ${f.hits.length}`]] : []), ...(d ? [["pairs", `相似句 ${d.pairs.length}`], ["full", "重复高亮"]] : [])];
   return `<section class="card paper" data-k="${k}">
     <h3>${esc(doc.name)}</h3><div class="meta">${doc.nWords} 词 · ${doc.sentences.length} 句</div>
-    <div class="metrics">${dupBox}${defBox}</div>${auditPanel(r.audits?.[k])}${writingPanel(r.writing?.[k])}
+    <div class="metrics">${dupBox}${defBox}</div>${readinessPanel(getReadiness(r, k))}${auditPanel(r.audits?.[k])}${writingPanel(r.writing?.[k])}
     <div class="tabs">${tabs.map(([id, t], i) => `<button data-t="${id}" class="${i ? "" : "on"}">${t}</button>`).join("")}</div>
-    <div class="pane on" data-p="prompt">${r.settings.polish ? '<p class="hint">已结合三套资料生成论文专属指导。复制本提示词并另附原文交给模型执行；正文未被修改。支持在下方继续对话完善指导，或随报告导出 PDF。</p>' : ""}<div class="acts"><button class="btn sm cp">复制提示词</button><button class="btn sm dl">下载 .md</button></div><textarea class="prompt" readonly>${esc(p)}</textarea></div>
-    ${f ? `<div class="pane" data-p="defs">${f.hits.length ? [...f.hits].sort((a, b) => b.score - a.score).map(h => `<div class="sent"><div class="t">${h.index < doc.summaryCutoff ? "摘要" : "正文"} · ${h.categories.map(c => cats[c].label).join("、")} · 得分 ${h.score}</div>${highlightDef(h.text, h.matches)}</div>`).join("") : `<div class="none">没有检出防御性句</div>`}
+    <div class="pane on" data-p="prompt">${r.settings.polish ? '<p class="hint">已结合三套资料生成论文专属指导。复制本提示词并另附原文交给模型执行；正文未被修改。支持在下方继续对话完善指导，或随报告导出 PDF。</p><div class="acts"><button class="btn sm cp">复制提示词</button><button class="btn sm dl">下载 .md</button></div>' : `<div class="prompt-toolbar"><div class="prompt-modes" role="group" aria-label="切换提示词改稿重点">${E.PROMPT_MODES.map(m => `<button type="button" class="prompt-mode-pill${(r.cardModes?.[k] || r.settings?.promptMode || "comprehensive") === m.id ? " on" : ""}" data-pm="${esc(m.id)}" title="${esc(m.desc)}">${esc(m.label)}</button>`).join("")}</div><div class="acts" style="margin:0"><button class="btn sm cp">复制提示词</button><button class="btn sm dl">下载 .md</button></div></div>`}<textarea class="prompt" readonly>${esc(p)}</textarea></div>
+    ${f ? `<div class="pane" data-p="defs">${f.hits.length ? (() => { const sh = [...f.hits].sort((a, b) => b.score - a.score); const renderHit = (h, idx) => `<div class="sent"${idx >= FOLD_LIMIT ? ' data-folded="defs" hidden' : ""}><div class="t">${h.index < doc.summaryCutoff ? "摘要 ★" : "正文"} · ${h.categories.map(c => cats[c].label).join("、")} · 得分 ${h.score}</div>${highlightDef(h.text, h.matches)}</div>`; return sh.map(renderHit).join("") + (sh.length > FOLD_LIMIT ? `<div class="fold-more-wrap"><button type="button" class="btn sm" data-expand-list="defs">展开其余 ${sh.length - FOLD_LIMIT} 条防御句 ↓</button></div>` : ""); })() : `<div class="none">没有检出防御性句</div>`}
       ${f.llmHits.length ? `<div class="hint" style="margin-top:12px">大模型额外判定的防御句：</div>` + f.llmHits.map(h => `<div class="sent"><div class="t">${esc(h.category)}</div>${esc(h.text)}</div>`).join("") : ""}</div>` : ""}
-    ${d ? `<div class="pane" data-p="pairs">${d.pairs.length ? d.pairs.map(([s, a, src, b]) => `<div class="pair"><span class="s">${pct(s, 0)}</span> · 来源 ${esc(src)}<br>本文：${esc(a)}<br>来源：${esc(b)}</div>`).join("") : `<div class="none">没有相似句</div>`}</div>
+    ${d ? `<div class="pane" data-p="pairs">${d.pairs.length ? d.pairs.map(([s, a, src, b], idx) => `<div class="pair"${idx >= FOLD_LIMIT ? ' data-folded="pairs" hidden' : ""}><span class="s">${pct(s, 0)}</span> · 来源 ${esc(src)}<br>本文：${esc(a)}<br>来源：${esc(b)}</div>`).join("") + (d.pairs.length > FOLD_LIMIT ? `<div class="fold-more-wrap"><button type="button" class="btn sm" data-expand-list="pairs">展开其余 ${d.pairs.length - FOLD_LIMIT} 条相似句 ↓</button></div>` : "") : `<div class="none">没有相似句</div>`}</div>
       <div class="pane" data-p="full"><div class="legend"><span><i style="background:rgba(255,60,142,.6)"></i>逐字重复</span><span><i style="background:rgba(255,176,0,.55)"></i>改写相似</span><span><i style="background:rgba(143,92,255,.5)"></i>赛题原文</span></div><div class="fulltext">${highlightDup(doc.text, d.spans)}</div></div>` : ""}
   </section>`;
 }
 function languageScorePanel(quality) {
   if(!quality)return '';
   if(![2,3].includes(quality.version))return '<section class="paper-audits"><h4>语言综合分：'+(quality.total==null?'暂不可评':esc(quality.total)+' / 100')+'</h4><p class="hint">旧版估评，尚未采用独立评分规则；重新检测可使用新版规则。</p></section>';
-  return '<section class="paper-audits"><h4>语言综合分：'+(quality.total==null?'暂不可评':esc(quality.total)+' / 100')+'</h4><p class="hint">'+esc(quality.total==null?(quality.unavailableReason||'评分依据不足，请重新检测。'):(quality.coverage.limited?'独立语言估评（5分刻度），仅评价可读正文；未读页面不扣分。':'按统一分档独立评价语言，以5分刻度呈现；非标准化考试成绩，不代表研究正确性。'))+(quality.coverage.limited?'</p><p class="hint">'+esc(quality.coverage.label):'')+'</p></section>';
+  const dimGrid = quality.total != null && Array.isArray(quality.dimensions) && quality.dimensions.length ? '<div class="lang-dims-grid">' + quality.dimensions.map(d => `<div class="lang-dim-card"><div class="lang-dim-top"><span>${esc(d.label)} <small style="color:var(--ink3)">(${Math.round((d.weight || 0) * 100)}%)</small></span><b>${d.score != null ? esc(d.score) : "—"}</b></div><div class="rd-bar"><i style="width:${Math.max(0, Math.min(100, d.score || 0))}%"></i></div>${d.reason ? `<p>${esc(d.reason)}</p>` : ""}</div>`).join("") + '</div>' : '';
+  return '<section class="paper-audits"><div class="lang-score-head"><h4>语言综合分：'+(quality.total==null?'暂不可评':esc(quality.total)+' / 100')+'</h4><span class="hint">'+(quality.total==null?'':'独立五维核验评分（5分刻度）')+'</span></div><p class="hint">'+esc(quality.total==null?(quality.unavailableReason||'评分依据不足，请重新检测。'):(quality.coverage.limited?'独立语言估评（5分刻度），仅评价可读正文；未读页面不扣分。':'按统一分档独立评价语言，以5分刻度呈现；非标准化考试成绩，不代表研究正确性。'))+(quality.coverage.limited?'</p><p class="hint">'+esc(quality.coverage.label):'')+'</p>'+dimGrid+'</section>';
 }
 function writingPanel(summary) {
   if (!summary) return "";
@@ -558,7 +599,7 @@ function summaryPanel(r) {
   return `<h3>本次检测参数</h3><dl class="summary-grid">${Object.entries({
     "被测论文": r.docs.length + " 篇", "比对库": s.corpus + " 篇", "赛题原文": s.exclude + " 篇",
     "检测内容": ({dup:"重复率",def:"防御性语言",none:"仅模型专项检查"})[s.mode] || "全部", "防御率挡位": s.level,
-    "摘要 / 正文目标": r.targets.map(x => pct(x,0)).join(" / "), "改写相似阈值": s.threshold,
+    "摘要 / 正文目标": r.targets.map(x => pct(x,0)).join(" / "), "改写相似阈值": s.threshold, "提示词重点": (E.PROMPT_MODES.find(m => m.id === s.promptMode)?.label) || "综合提分改稿",
     "对话模型": s.model,
     "防御句复核": s.review ? "开启" : "关闭", "语义检测": s.semantic ? "开启" : "关闭",
     "论文逻辑检查": s.logic ? "勾选" : "未勾选", "幻觉风险检查": s.hallucination ? "勾选" : "未勾选",
@@ -581,6 +622,8 @@ function showResults(r) {
     });
     card.querySelector(".cp").onclick = () => copy(r.prompts[k]);
     card.querySelector(".dl").onclick = () => download(`${r.docs[k].name}_优化提示词.md`, r.prompts[k], "text/markdown");
+    card.querySelectorAll(".prompt-mode-pill").forEach(pill => pill.onclick = () => { const mId = pill.dataset.pm; if (!r.cardModes) r.cardModes = {}; r.cardModes[k] = mId; const updated = buildCardPrompt(r, k, mId); r.prompts[k] = updated; const ta = card.querySelector("textarea.prompt"); if (ta) ta.value = updated; card.querySelectorAll(".prompt-mode-pill").forEach(x => x.classList.toggle("on", x === pill)); window.dispatchEvent(new CustomEvent("papersim:prompt-updated", { detail: { index: k, content: updated, runId: r.fromHistory || r.runTime } })); toast(`已切换至「${pill.textContent}」提示词`); });
+    card.querySelectorAll("[data-expand-list]").forEach(btn => btn.onclick = () => { const kind = btn.dataset.expandList; card.querySelectorAll(`[data-folded="${kind}"]`).forEach(el => el.hidden = false); btn.parentElement?.remove(); });
   });
 window.dispatchEvent(new CustomEvent("papersim:results", { detail: { runId: r.fromHistory || r.runTime, fromHistory: !!r.fromHistory } }));
   
@@ -601,17 +644,17 @@ $("#dlPrompts").onclick = () => last && download(`papersim_提示词_${stamp()}.
 $("#dlCsv").onclick = () => {
   if (!last) return;
   const f4 = x => x == null ? "" : x.toFixed(4);
-  const rows = [["论文", "词数", "句数", "总重复率", "文字复制比", "改写相似比", "赛题引用比", "最相似来源", "最相似来源重复率", "防御性语言率", "摘要防御率", "正文防御率", "防御强度", "大模型防御率", "逻辑风险数", "待核实事实风险数"]];
+  const rows = [["论文", "词数", "句数", "数模就绪度", "就绪等级", "总重复率", "文字复制比", "改写相似比", "赛题引用比", "最相似来源", "最相似来源重复率", "防御性语言率", "摘要防御率", "正文防御率", "防御强度", "大模型防御率", "逻辑风险数", "待核实事实风险数"]];
   last.docs.forEach((d, i) => {
-    const u = last.dup[i], f = last.dfn[i], top = u ? Object.entries(u.bySource)[0] || ["", 0] : ["", null];
-    rows.push([d.name, d.nWords, d.sentences.length, f4(u?.total), f4(u?.exact), f4(u?.paraphrase), f4(u?.excluded), top[0], f4(top[1]),
+    const u = last.dup[i], f = last.dfn[i], rd = getReadiness(last, i), top = u ? Object.entries(u.bySource)[0] || ["", 0] : ["", null];
+    rows.push([d.name, d.nWords, d.sentences.length, rd?.total ?? "", rd?.grade ?? "", f4(u?.total), f4(u?.exact), f4(u?.paraphrase), f4(u?.excluded), top[0], f4(top[1]),
       f4(f?.rate), f4(f?.summary), f4(f?.body), f ? f.intensity.toFixed(2) : "", f4(f?.llmRate), last.audits?.[i]?.logic?.length ?? "", last.audits?.[i]?.hallucination?.length ?? ""]);
   });
   download(`papersim_${stamp()}.csv`, "﻿" + rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\r\n"), "text/csv");
 };
 $("#dlJson").onclick = () => {
   if (!last) return;
-  const out = last.docs.map((d, i) => ({ name: d.name, words: d.nWords, sentences: d.sentences.length, duplication: last.dup[i], defensive: last.dfn[i], audits: last.audits?.[i], writing: last.writing?.[i], settings: last.settings, prompt: last.prompts[i], usage: last.usage, account: last.accountText }));
+  const out = last.docs.map((d, i) => ({ name: d.name, words: d.nWords, sentences: d.sentences.length, readiness: getReadiness(last, i), duplication: last.dup[i], defensive: last.dfn[i], audits: last.audits?.[i], writing: last.writing?.[i], settings: last.settings, prompt: last.prompts[i], usage: last.usage, account: last.accountText }));
   download(`papersim_${stamp()}.json`, JSON.stringify(out, null, 1), "application/json");
 };
 $("#dlReport").onclick = () => {
@@ -636,6 +679,8 @@ function pdfBlocks(r) {
     const quality=r.writing?.[i]?.quality;
     if(quality){blocks.push({heading:true,text:'语言质量 · '+(quality.total==null?'全文总分暂不可用':quality.total+' / 100')},{text:quality.coverage.label});blocks.push({text:quality.notice});}
     blocks.push({ heading: true, text: `${i + 1}. ${doc.name}` }, { text: `${doc.nWords} 词 / ${doc.sentences.length} 句` });
+    const rd = getReadiness(r, i);
+    if (rd) blocks.push({ text: `数模自查就绪度：${rd.total} / 100（${rd.grade} · ${rd.label}）｜` + rd.dimensions.map(x => `${x.label} ${x.score}`).join(" · ") });
     if (d) {
       blocks.push({ text: `总重复率 ${pct(d.total)}；逐字 ${pct(d.exact)}；改写 ${pct(d.paraphrase)}；赛题引用 ${pct(d.excluded)}` });
       Object.entries(d.bySource).forEach(([name, rate]) => blocks.push({ text: `来源：${name} / ${pct(rate)}` }));
@@ -697,7 +742,7 @@ function toRecord(r) {
   return {
     time: r.runTime || Date.now(), settings: r.settings, targets: r.targets, accountText: r.accountText || "",
     docs: r.docs.map(d => ({ name: d.name, text: d.text, sentences: d.sentences, summaryCutoff: d.summaryCutoff, nWords: d.nWords, sourceText: d.sourceText, sourceFormat: d.sourceFormat, extraction: d.extraction })),
-    dup: r.dup, dfn: r.dfn, audits: r.audits || null, writing: r.writing || null, prompts: r.prompts,
+    dup: r.dup, dfn: r.dfn, readiness: r.readiness || null, audits: r.audits || null, writing: r.writing || null, prompts: r.prompts,
   };
 }
 async function saveHistory(r) {
@@ -718,8 +763,8 @@ async function renderHistory() {
   if (!all.length) { box.innerHTML = '<p class="none">还没有查询记录。完成一次检测后会自动保存在这里。</p>'; return; }
   box.innerHTML = all.map(rec => {
     const rows = rec.docs.slice(0, 4).map((d, i) => {
-      const u = rec.dup?.[i], f = rec.dfn?.[i], a = rec.audits?.[i];
-      const bits = [u ? `重复率 <b>${pct(u.total)}</b>` : "", f ? `防御率 <b>${pct(f.rate)}</b>` : "",
+      const u = rec.dup?.[i], f = rec.dfn?.[i], a = rec.audits?.[i], rd = rec.readiness?.[i];
+      const bits = [rd ? `就绪度 <b>${rd.total}</b>` : "", u ? `重复率 <b>${pct(u.total)}</b>` : "", f ? `防御率 <b>${pct(f.rate)}</b>` : "",
         a?.logic ? `逻辑 <b>${a.logic.length}</b> 处` : "", a?.hallucination ? `待核实 <b>${a.hallucination.length}</b> 处` : ""].filter(Boolean).join("　");
       return `<li><span class="hist-name">${esc(d.name)}</span><span class="hist-m">${bits || "—"}</span></li>`;
     }).join("") + (rec.docs.length > 4 ? `<li class="hist-more">另有 ${rec.docs.length - 4} 篇</li>` : "");
