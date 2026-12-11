@@ -19,6 +19,12 @@ body{font-size:var(--ui-size);line-height:var(--ui-leading);background:transpare
 .workspace-nav{position:fixed;inset:0 auto 0 0;width:var(--nav-width);padding:30px 22px;z-index:25;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:22px;backdrop-filter:blur(var(--glass-blur));-webkit-backdrop-filter:blur(var(--glass-blur))}
 .workspace-brand{text-decoration:none;color:var(--ink);font-size:26px;letter-spacing:-1px;font-weight:800}
 .workspace-brand small{display:block;font-size:11px;letter-spacing:.14em;font-weight:500;color:var(--ink3);margin-top:5px}
+.site-switch{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:4px;border-radius:10px;background:var(--field);border:1px solid var(--line)}
+.site-switch a{text-align:center;text-decoration:none;font-size:12.5px;font-weight:650;padding:6px 8px;border-radius:7px;color:var(--ink2);transition:background .15s,color .15s}
+.site-switch a:hover{color:var(--ink)}
+.site-switch a.on{background:var(--cyan);color:var(--button-ink)}
+.subsite-link{border-color:color-mix(in srgb,var(--cyan) 50%,var(--line))!important;color:var(--cyan)!important;font-weight:650}
+.subsite-link:hover{background:var(--accent-soft)!important;color:var(--ink)!important}
 .workspace-nav .nav-caption{font-size:11px;letter-spacing:.12em;color:var(--ink3);margin:8px 0}
 .workspace-nav nav{display:grid;gap:6px}
 .workspace-nav nav a{display:flex;align-items:center;gap:11px;text-decoration:none;color:var(--ink2);padding:10px 12px;border-radius:10px;font-size:13.5px;transition:background .16s,color .16s}
@@ -181,6 +187,16 @@ input:focus,select:focus,textarea:focus{border-color:var(--cyan)!important;outli
 .paper-audits h4+h4,.paper-audits article+h4{margin-top:16px}
 .paper-audits blockquote{margin:8px 0;padding-left:12px;border-left:2px solid var(--line2);color:var(--ink2);white-space:pre-wrap}
 .paper-audits .sent p{white-space:pre-wrap}
+.kb-basis{margin:8px 0;padding:8px 11px;border-radius:7px;background:color-mix(in srgb,var(--violet) 11%,var(--panel));border-left:3px solid var(--violet);font-size:.92em;color:var(--ink)}
+.kb-basis b{color:var(--violet);font-family:var(--mono);font-size:.92em}
+.issue-fix{margin:6px 0 0;padding-top:6px;border-top:1px dashed var(--line);color:var(--ink)}
+.issue-fix b{color:var(--mint);font-size:.92em}
+.issue-badges{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:4px}
+.issue-tag{font-size:11px;font-family:var(--mono);padding:1px 7px;border-radius:5px;border:1px solid var(--line);background:var(--panel);color:var(--ink2)}
+.issue-tag.sev-high{border-color:color-mix(in srgb,var(--magenta) 50%,var(--line));color:var(--magenta)}
+.issue-tag.sev-medium{border-color:color-mix(in srgb,var(--amber) 50%,var(--line));color:var(--amber)}
+.issue-tag.sev-low{border-color:color-mix(in srgb,var(--cyan) 45%,var(--line));color:var(--cyan)}
+.issue-tag.cert{border-color:color-mix(in srgb,var(--violet) 48%,var(--line));color:var(--violet)}
 
 .pdf-download{background:var(--panel);box-shadow:var(--shadow);border-radius:16px;padding:26px 28px}
 .pdf-download p{font-size:.87em}

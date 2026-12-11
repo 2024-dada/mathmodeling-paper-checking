@@ -66,7 +66,11 @@ def get(url):
 
 def test_serves_site(app):
     _, ct, b = get(app + "/")
-    assert "text/html" in ct and b'src="app.js' in b
+    assert "text/html" in ct and b'src="app.js' in b and b'href="general.html"' in b
+    _, ct, gb = get(app + "/general.html")
+    assert "text/html" in ct and b'src="general-app.js' in gb and b'href="index.html"' in gb
+    _, ct, _ = get(app + "/general-review.js")
+    assert "javascript" in ct
     _, ct, _ = get(app + "/engine.js")
     assert "javascript" in ct
     _, ct, _ = get(app + "/vendor/pdf.min.mjs")
@@ -116,5 +120,6 @@ def test_writing_guidance_contracts():
                     str(ROOT / "tests/writing-date-definitions.test.mjs"),
                     str(ROOT / "tests/writing-restraint.test.mjs"),
                     str(ROOT / "tests/writing-score.test.mjs"),
-                    str(ROOT / "tests/readiness.test.mjs")],
+                    str(ROOT / "tests/readiness.test.mjs"),
+                    str(ROOT / "tests/general-review.test.mjs")],
                    capture_output=True, text=True, encoding="utf-8", check=True)

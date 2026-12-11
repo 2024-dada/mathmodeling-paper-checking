@@ -7,13 +7,16 @@ let currentRunId = null;
 let chatHistory = [];
 let isSending = false;
 
-const CHAT_KEY = id => `ps_chat_${id}`;
+const isGeneral = () => document.body?.dataset?.siteMode === 'general';
+const CHAT_PREFIX = () => isGeneral() ? 'ps_gchat_' : 'ps_chat_';
+const CHAT_KEY = id => `${CHAT_PREFIX()}${id}`;
 
 function saveChat() {
   if (!currentRunId) return;
   try {
+    const prefix = CHAT_PREFIX();
     localStorage.setItem(CHAT_KEY(currentRunId), JSON.stringify(chatHistory));
-    const keys = Object.keys(localStorage).filter(k => k.startsWith('ps_chat_')).sort();
+    const keys = Object.keys(localStorage).filter(k => k.startsWith(prefix)).sort();
     while (keys.length > 15) localStorage.removeItem(keys.shift());
   } catch (e) {}
 }
@@ -46,6 +49,9 @@ function getPrompts() {
 
 function buildSystem(prompts) {
   const block = prompts.map(p => `## 「${p.name}」优化提示词\n\n${p.text}`).join('\n\n---\n\n');
+  if (isGeneral()) {
+    return `你是学术论文审阅与修改提示词专家助手。用户已完成一般论文的逻辑与学科知识库检查，系统生成了如下专项修改提示词：\n\n${block}\n\n---\n\n请结合你自身的学科专业知识库与用户的补充要求，进一步探讨问题或定制完善这份修改提示词。保留原文定位、学科知识纠偏依据与不捏造数据/文献的红线要求。如需提供更新后的完整提示词，请使用以下格式：\n\n\`\`\`updated-prompt:论文名称\n完整的更新后提示词\n\`\`\`\n\n用中文回复。`;
+  }
   return `你是数学建模论文优化专家助手。用户完成了论文自查，系统生成了如下优化提示词，供把论文内容提交给 AI 进行改写时使用：\n\n${block}\n\n---\n\n根据用户的具体需求，进一步完善优化提示词。默认交付详细、可执行的指导，不直接输出润色后的正文；保留原指导的信息保护、原文定位、31类复核与验收要求。如需提供更新后的完整提示词，请使用以下格式：\n\n\`\`\`updated-prompt:论文名称\n完整的更新后提示词\n\`\`\`\n\n用中文回复。`;
 }
 

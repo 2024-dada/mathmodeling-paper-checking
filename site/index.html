@@ -248,7 +248,7 @@ footer code{font:12px var(--mono);color:var(--cyan);background:rgba(45,226,230,.
 .chat-textarea:focus{outline:2px solid var(--cyan);outline-offset:1px}
 </style>
 <link rel="stylesheet" href="studio.css?v=score13">
-<link rel="stylesheet" href="appearance.css?v=score13">
+<link rel="stylesheet" href="appearance.css?v=score14">
 <link rel="stylesheet" href="noir.css?v=score13">
 <link rel="stylesheet" href="scene.css?v=score13">
 <script src="appearance.js?v=score13"></script>
@@ -266,6 +266,10 @@ footer code{font:12px var(--mono);color:var(--cyan);background:rgba(45,226,230,.
 <div class="toast" id="toast" role="status"></div>
 <aside class="workspace-nav" aria-label="工作台导航">
   <a class="workspace-brand" href="#top">papersim<small>论文自查工作台</small></a>
+  <div class="site-switch" aria-label="站点切换">
+    <a href="index.html" class="on" aria-current="page">数模自查</a>
+    <a href="general.html">一般论文</a>
+  </div>
   <div><p class="nav-caption">WORKSPACE / 工作流程</p><nav>
     <a href="#upload" aria-current="location"><span>01</span>放入论文</a>
     <a href="#detectionSettings"><span>02</span>检测设置</a>
@@ -285,6 +289,7 @@ footer code{font:12px var(--mono);color:var(--cyan);background:rgba(45,226,230,.
     <h1 class="logo">papersim</h1>
     <span class="tagline">数模论文自查：<b>五维体检评分</b>、<b>重复率</b>、<b>防御性语言</b>与分级优化提示词</span>
     <div class="header-tools">
+      <a class="gh subsite-link" href="general.html" title="前往一般学术/毕业/课程论文的逻辑与学科知识库检查附站">一般论文检查 ↗</a>
       <button class="btn concise-trigger" type="button" data-toggle-concise aria-pressed="false" title="收起横幅与次要说明，聚焦核心检测流程">▤ <span data-concise-label>简洁模式</span></button>
       <button class="btn appearance-trigger" type="button" data-open-appearance aria-haspopup="dialog">◐ 界面与画质</button>
       <a class="gh" href="https://github.com/2024-dada/mathmodeling-paper-checking" target="_blank" rel="noopener">GitHub</a>
@@ -294,7 +299,7 @@ footer code{font:12px var(--mono);color:var(--cyan);background:rgba(45,226,230,.
     <div class="eyebrow">PAPERSIM / WRITING OBSERVATORY</div>
     <h2>让论证清晰。<br><em>让表达有据。</em></h2>
     <p>从重复片段到防御性语言，把需要修改的地方看清楚。<br>放入论文，在同一份结果里查看指标、依据与建议。</p>
-    <div class="hero-actions"><a class="btn primary" href="#upload">开始自查 ↘</a><a class="btn" href="#results">前往结果区 ↓</a></div>
+    <div class="hero-actions"><a class="btn primary" href="#upload">开始自查 ↘</a><a class="btn" href="#results">前往结果区 ↓</a><a class="btn" href="general.html">一般论文附站 ↗</a></div>
     <div class="hero-caption">01 / 本地解析　　02 / 可追溯指标　　03 / 集中报告</div>
   </section>
   <div class="notice" id="notice">论文只在你的浏览器里解析和计算，不会上传到任何服务器。用大模型时，key 和句子由浏览器直接发给你选的服务商。</div>
@@ -557,7 +562,7 @@ footer code{font:12px var(--mono);color:var(--cyan);background:rgba(45,226,230,.
 </dialog>
 <script type="module" src="scene.js?v=score13"></script>
 <script type="module" src="app.js?v=score13"></script>
-<script type="module" src="chat.js?v=score13"></script>
+<script type="module" src="chat.js?v=general1"></script>
 
 <script>
 function initKaTeX() {

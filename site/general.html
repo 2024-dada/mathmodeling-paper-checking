@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="porcelain">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>papersim · 一般论文检查</title>
+<meta name="description" content="一般学术论文检查附站：审阅论证逻辑，调用所选大模型自身学科知识库诊断专业问题，并生成可执行的专项修改提示词。">
+<meta name="theme-color" content="#0d0b1e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%224%22 fill=%22%230d0b1e%22/%3E%3Ctext x=%2216%22 y=%2222%22 font-size=%2215%22 font-weight=%22900%22 text-anchor=%22middle%22 fill=%22%232de2e6%22 font-family=%22sans-serif%22%3Eps%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --night:#0d0b1e; --night2:#15112e; --panel:rgba(17,14,40,.80); --panel2:rgba(24,20,56,.72);
+  --line:rgba(143,92,255,.28); --line2:rgba(45,226,230,.35);
+  --ink:#ece9ff; --ink2:#b4afe0; --ink3:#7c77ad;
+  --cyan:#2de2e6; --magenta:#ff3c8e; --amber:#ffb000; --violet:#8f5cff; --mint:#5cf2a6;
+  --mono:"JetBrains Mono","Cascadia Mono",Consolas,"SFMono-Regular",Menlo,monospace;
+  --sans:"HarmonyOS Sans SC","MiSans","PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+  --cut:14px;
+}
+*{box-sizing:border-box}
+html{background:var(--night)}
+body{margin:0;color:var(--ink);font:14.5px/1.65 var(--sans);min-height:100vh;-webkit-font-smoothing:antialiased}
+::selection{background:var(--magenta);color:#fff}
+.veil{position:fixed;inset:0;z-index:-1;pointer-events:none}
+.wrap{max-width:1080px;margin:0 auto;padding:44px 24px 90px;position:relative}
+header{display:flex;align-items:flex-end;gap:22px;margin-bottom:22px;flex-wrap:wrap}
+.logo{position:relative;font:900 italic 64px/0.9 var(--sans);letter-spacing:-1px;margin:0;color:#fff}
+.tagline{color:var(--ink2);font-size:14px;padding-bottom:6px}
+.tagline b{color:var(--cyan);font-weight:600}
+.gh{margin-left:auto;align-self:center;font-size:13px;color:var(--ink2);text-decoration:none;border:1px solid var(--line);padding:5px 12px}
+.notice{font-size:12.5px;color:var(--ink2);border-left:2px solid var(--mint);padding:8px 12px;margin:0 0 22px}
+.card{position:relative;background:var(--panel);padding:24px 26px;margin-bottom:18px;border:1px solid var(--line)}
+.card h2{font-size:17px;margin:0 0 4px;display:flex;align-items:center;gap:12px;font-weight:700}
+.card h2 .n{font:700 13px var(--mono);color:var(--night);background:var(--cyan);width:24px;height:24px;display:inline-grid;place-items:center}
+.card .desc{color:var(--ink3);font-size:13px;margin:0 0 18px}
+.optional{font-size:11.5px;font-weight:500;color:var(--ink3);border:1px solid var(--line);padding:0 7px}
+.zone{position:relative;border:1px dashed rgba(143,92,255,.45);padding:18px;min-height:164px;display:flex;flex-direction:column;cursor:pointer}
+.zone .zt{font-weight:700}
+.zone .zh{color:var(--ink3);font-size:12.5px;margin-bottom:10px}
+.zone .empty{margin:auto;color:var(--ink3);font-size:13px;text-align:center}
+.zone .empty b{display:block;font:300 30px/1 var(--sans);color:var(--violet);margin-bottom:6px}
+.chips{display:flex;flex-direction:column;gap:6px}
+.chip{display:flex;align-items:center;gap:8px;border:1px solid var(--line);padding:5px 8px;font-size:13px}
+.chip .ext{font:700 10.5px var(--mono);padding:1px 5px;text-transform:uppercase}
+.chip .fn{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip .sz{color:var(--ink3);font:11.5px var(--mono)}
+.chip .x{border:0;background:none;color:var(--ink3);cursor:pointer;font-size:16px;line-height:1;padding:0 2px}
+.chip .x:hover{color:var(--magenta)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px 30px}
+@media(max-width:820px){.grid2{grid-template-columns:1fr}}
+label.f{display:block;font-size:13px;color:var(--ink2);margin-bottom:7px;font-weight:600}
+.hint{font-size:12px;color:var(--ink3);margin-top:5px}
+input[type=text],input[type=password],input[type=number],select{font:inherit;border:1px solid var(--line);padding:8px 10px;width:100%}
+.check{display:flex;gap:9px;align-items:flex-start;font-size:13.5px;cursor:pointer;user-select:none}
+.check input{margin-top:4px;accent-color:var(--cyan)}
+.check small{display:block;color:var(--ink3);font-size:12px}
+.keyrow{display:flex;gap:8px;align-items:center}
+.keyrow .kin{position:relative;flex:1}
+.keyrow .kin input{padding-right:40px;font-family:var(--mono);font-size:13.5px}
+.eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;cursor:pointer;color:var(--ink3);font-size:15px}
+.status{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;padding:4px 10px;white-space:nowrap;border:1px solid var(--line);color:var(--ink2)}
+.status.ok{color:var(--mint)} .status.err{color:var(--magenta)}
+.status .dot{width:7px;height:7px;background:currentColor}
+.status.busy .dot{animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.2}}
+.errbox{margin-top:8px;font-size:12.5px;color:var(--magenta);border-left:2px solid var(--magenta);background:rgba(255,60,142,.08);padding:8px 10px;display:none}
+details.adv summary{cursor:pointer;font-size:13px;color:var(--ink2);margin:14px 0 8px}
+.meter{margin-top:16px;border:1px solid var(--line2);padding:12px 14px;display:grid;grid-template-columns:1fr 1fr;gap:10px 18px}
+.meter .k{font-size:12px;color:var(--ink3)}
+.meter .v{font:700 20px var(--mono);color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.3}
+.meter .s{font-size:11.5px;color:var(--ink3)}
+.meter .full{grid-column:1/-1}
+.meter .rf{border:1px solid var(--line);background:none;color:var(--ink2);font-size:11.5px;padding:1px 8px;cursor:pointer;margin-left:6px}
+.prices{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;margin-top:8px}
+.prices label{font-size:12px;color:var(--ink3)}
+.prices select{width:auto}
+.combo{position:relative}
+.combo .cv{display:flex;align-items:center;border:1px solid var(--line);padding:0 8px 0 10px;cursor:pointer;min-height:38px}
+.combo .cv.disabled{color:var(--ink3);cursor:not-allowed;opacity:.7}
+.combo .cv span{flex:1;font-family:var(--mono);font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.combo .cv .ph{font-family:var(--sans);color:var(--ink3)}
+.combo .cv i{font-style:normal;color:var(--cyan)}
+.pop{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 4px);display:none}
+.pop.open{display:block}
+.pop input{border:0;border-bottom:1px solid var(--line);outline:none!important;background:transparent}
+.pop ul{list-style:none;margin:0;padding:4px 0;max-height:280px;overflow:auto}
+.pop li{padding:6px 12px;font:13px var(--mono);cursor:pointer;display:flex;justify-content:space-between;gap:8px;color:var(--ink2)}
+.pop li.sel{color:var(--cyan);font-weight:700}
+.pop li .tag{font:11px var(--sans);color:var(--night);background:var(--mint);padding:0 6px}
+.pop .grp{font:600 11.5px var(--sans);color:var(--ink3);padding:8px 12px 2px;cursor:default}
+.pop .custom{color:var(--amber)}
+.runbar{display:flex;align-items:center;gap:18px;margin:26px 0}
+.btn{font:inherit;border:1px solid var(--line);padding:8px 14px;cursor:pointer;white-space:nowrap}
+.btn.sm{padding:5px 11px;font-size:12.5px}
+.log{font:12.5px var(--mono);color:var(--ink2)}
+.spinner{width:18px;height:18px;border:2px solid var(--line);border-top-color:var(--cyan);border-radius:50%;animation:spin .8s linear infinite;display:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+#results{display:none}
+.rhead{display:flex;align-items:center;justify-content:space-between;margin:40px 0 14px;gap:10px;flex-wrap:wrap}
+.rhead h2{margin:0;font-size:22px}
+.paper h3{margin:0 0 2px;font-size:17px;word-break:break-all}
+.paper .meta{color:var(--ink3);font:12px var(--mono);margin-bottom:16px}
+textarea.prompt{width:100%;height:360px;font:12.5px/1.6 var(--mono);border:1px solid var(--line);padding:12px;resize:vertical}
+.acts{display:flex;gap:8px;margin-bottom:8px}
+.sent{border-left:2px solid var(--cyan);padding:9px 13px;margin:8px 0;font-size:13.5px}
+.none{color:var(--ink3);font-size:13px;padding:8px 0}
+.overlay{position:fixed;inset:0;background:rgba(13,11,30,.7);display:none;place-items:center;z-index:50;color:var(--cyan);font-size:22px;font-weight:800;pointer-events:none}
+.overlay.on{display:grid}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);font-weight:700;padding:9px 18px;font-size:13px;opacity:0;transition:.2s;pointer-events:none;z-index:60}
+.toast.on{opacity:1}
+
+/* ---------- AI 对话 ---------- */
+.chat-hd{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:4px}
+.chat-hd h2{margin:0}
+.chat-model-badge{font:12px var(--mono);color:var(--ink2);border:1px solid var(--line);padding:2px 8px}
+.chat-messages{display:flex;flex-direction:column;gap:10px;margin:12px 0 16px;max-height:520px;overflow-y:auto;padding-right:4px}
+.chat-bubble{padding:12px 15px;font-size:13.5px;line-height:1.7;border:1px solid var(--line);color:var(--ink);word-break:break-word}
+.chat-user{background:color-mix(in srgb,var(--cyan) 12%,var(--panel2));border-color:var(--line2);align-self:flex-end;max-width:85%;white-space:pre-wrap}
+.chat-user::before{content:"你";display:block;font:700 11px var(--mono);color:var(--cyan);margin-bottom:4px}
+.chat-assistant{background:var(--panel2);align-self:flex-start;max-width:92%;white-space:pre-wrap}
+.chat-assistant::before{content:"AI";display:block;font:700 11px var(--mono);color:var(--violet);margin-bottom:4px}
+.chat-error{border-color:var(--magenta);background:color-mix(in srgb,var(--magenta) 10%,var(--panel2));color:var(--magenta);padding:8px 12px;font-size:13px}
+.chat-bubble pre{background:var(--panel);color:var(--ink);padding:10px 12px;overflow-x:auto;font:12.5px/1.6 var(--mono);margin:8px 0 4px;border:1px solid var(--line);white-space:pre-wrap;word-break:break-word}
+.chat-code{font-family:var(--mono);font-size:12.5px;background:color-mix(in srgb,var(--violet) 14%,transparent);color:var(--ink);padding:1px 5px}
+.chat-updated-block{margin-top:8px;border:1px solid color-mix(in srgb,var(--mint) 45%,var(--line));background:color-mix(in srgb,var(--mint) 8%,var(--panel));padding:10px 12px;white-space:normal}
+.chat-updated-title{font:700 12.5px var(--mono);color:var(--ink);margin-bottom:6px}
+.chat-apply-row{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap}
+.chat-input-row{display:flex;gap:10px;align-items:flex-end}
+.chat-textarea{flex:1;font:inherit;border:1px solid var(--line);padding:10px 12px;background:var(--panel);color:var(--ink);resize:vertical;min-height:72px;border-radius:0;font-size:13.5px}
+.chat-textarea:focus{outline:2px solid var(--cyan);outline-offset:1px}
+</style>
+<link rel="stylesheet" href="studio.css?v=score13">
+<link rel="stylesheet" href="appearance.css?v=score14">
+<link rel="stylesheet" href="noir.css?v=score13">
+<link rel="stylesheet" href="scene.css?v=score13">
+<script src="appearance.js?v=score13"></script>
+
+<!-- KaTeX: LaTeX 公式渲染 -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous" onload="initKaTeX()"></script>
+</head>
+<body data-site-mode="general">
+<div class="cityscape" aria-hidden="true"><div class="fog"></div><div class="fog b"></div></div>
+<div class="veil"></div>
+<div class="overlay" id="overlay">松开即可加入待检论文</div>
+<div class="toast" id="toast" role="status"></div>
+
+<aside class="workspace-nav" aria-label="工作台导航">
+  <a class="workspace-brand" href="#top">papersim<small>一般论文审阅附站</small></a>
+  <div class="site-switch" aria-label="站点切换">
+    <a href="index.html">数模自查</a>
+    <a href="general.html" class="on" aria-current="page">一般论文</a>
+  </div>
+  <div><p class="nav-caption">WORKSPACE / 审阅流程</p><nav>
+    <a href="#upload" aria-current="location"><span>01</span>放入论文</a>
+    <a href="#detectionSettings"><span>02</span>检查与学科</a>
+    <a href="#modelSettings"><span>03</span>模型与服务商</a>
+    <a href="#results"><span>04</span>问题与提示词</a>
+    <a href="#chatSection" id="navChat" hidden><span>05</span>对话完善</a>
+    <a href="#history"><span>06</span>最近查询</a>
+  </nav></div>
+  <div class="nav-bottom">
+    <button class="btn concise-trigger" type="button" data-toggle-concise aria-pressed="false">▤ <span data-concise-label>简洁模式</span></button>
+    <button class="btn appearance-trigger" type="button" data-open-appearance aria-haspopup="dialog">◐ 界面与画质</button>
+    <p>本地解析论文文本。<br>调用所选模型审阅逻辑并对照学科知识库。</p>
+  </div>
+</aside>
+
+<div class="wrap" id="top">
+  <header>
+    <h1 class="logo">papersim</h1>
+    <span class="tagline">一般论文检查附站：<b>论证逻辑审阅</b>、<b>AI 学科知识库专业诊断</b>与专项修改提示词</span>
+    <div class="header-tools">
+      <a class="gh subsite-link" href="index.html" title="返回数学建模论文自查主站">← 数模论文自查</a>
+      <button class="btn concise-trigger" type="button" data-toggle-concise aria-pressed="false" title="收起横幅与次要说明，聚焦核心检查流程">▤ <span data-concise-label>简洁模式</span></button>
+      <button class="btn appearance-trigger" type="button" data-open-appearance aria-haspopup="dialog">◐ 界面与画质</button>
+      <a class="gh" href="https://github.com/2024-dada/mathmodeling-paper-checking" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="eyebrow">PAPERSIM / GENERAL ACADEMIC REVIEW</div>
+    <h2>审清逻辑链条。<br><em>对照学科知识库。</em></h2>
+    <p>适用于期刊会议论文、毕业学位论文、课程论文与文献综述。<br>既逐句定位推理论证漏洞，也调动所选模型自身的学科理论与方法论知识库，给出问题诊断与可直接执行的修改提示词。</p>
+    <div class="hero-actions">
+      <a class="btn primary" href="#upload">放入论文开始检查 ↘</a>
+      <a class="btn" href="index.html">切换到数模自查主站</a>
+    </div>
+    <div class="hero-caption">01 / 论证逻辑闭环　　02 / 学科知识库专业纠偏　　03 / 可定制修改提示词</div>
+  </section>
+
+  <div class="notice" id="notice">论文文件只在你的浏览器本地解析提取文本，不会经过第三方后台；开始检查后，提取出的文本与 API Key 由浏览器直接发给你所选的大模型服务商。</div>
+
+  <div id="analysisInputs">
+    <section class="card" id="upload">
+      <h2><span class="n">1</span>放入待检查论文</h2>
+      <p class="desc">支持拖入单个或多个文件/文件夹，涵盖 PDF、DOCX、TXT、MD、TEX。每一篇论文都会独立进行逻辑与学科知识库审阅，并生成对应的修改提示词。</p>
+      <div class="zone" id="paperZone" tabindex="0">
+        <div class="zt">待检查论文（可多篇批量）</div>
+        <div class="zh">期刊/会议投稿稿件、本硕博毕业论文、课程论文、开题或综述草稿</div>
+        <div class="chips"></div>
+        <div class="empty"><b>＋</b>把论文拖到这里，或点击选择文件</div>
+      </div>
+      <label class="check" style="margin-top:12px">
+        <input type="checkbox" id="keepRefs" checked>
+        <span>保留文末参考文献列表一并审阅<small>便于模型结合自身知识库核查引文脉络、经典文献遗漏或正文引用与文献表不符的问题</small></span>
+      </label>
+      <input type="file" id="picker" multiple accept=".pdf,.docx,.txt,.md,.tex" hidden>
+    </section>
+
+    <section class="card" id="detectionSettings">
+      <h2><span class="n">2</span>检查维度与学科背景</h2>
+      <p class="desc">可根据论文体裁和所属学科定制审阅视角；即使不填学科，模型也会根据正文自动识别研究领域并调用对应知识库。</p>
+      <div class="grid2">
+        <div style="display:flex;flex-direction:column;gap:18px">
+          <div>
+            <label class="f" for="paperType">论文类型</label>
+            <select id="paperType">
+              <option value="general">通用学术论文（期刊 / 会议）</option>
+              <option value="thesis">学位 / 毕业论文（本硕博）</option>
+              <option value="course">课程论文 / 研究调研报告</option>
+              <option value="review">文献综述 / 理论述评</option>
+            </select>
+          </div>
+          <div>
+            <label class="f" for="discipline">学科领域 / 研究方向提示 <span class="optional">可选</span></label>
+            <input type="text" id="discipline" placeholder="留空自动识别；也可填如：深度学习、金融计量、民商法、临床医学…">
+            <div class="hint">填写具体二级学科或细分方向，有助于模型更精准地调动该领域的定理前提、实证规范与标准基线知识。</div>
+          </div>
+          <div>
+            <label class="f">修改提示词侧重（出结果后也能随时切换）</label>
+            <div class="prompt-mode-select" role="radiogroup" aria-label="修改提示词侧重">
+              <label class="pm-option"><input type="radio" name="promptMode" value="comprehensive" checked><span><b>全面深度修稿</b><small>逻辑漏洞修复 + 学科知识纠偏 + 论证结构优化</small></span></label>
+              <label class="pm-option"><input type="radio" name="promptMode" value="logic_first"><span><b>主攻逻辑闭环</b><small>集中消除推导缺步、因果跳跃与前后矛盾</small></span></label>
+              <label class="pm-option"><input type="radio" name="promptMode" value="domain_rigor"><span><b>强化专业深度</b><small>聚焦概念定义、方法适用前提与实验/实证严谨度</small></span></label>
+              <label class="pm-option"><input type="radio" name="promptMode" value="rebuttal_ready"><span><b>审稿人视角防卫</b><small>模拟同行评审尖锐质疑，预先补齐证据与边界</small></span></label>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="f">检查内容</label>
+          <div class="inspection-options" id="mode">
+            <label class="check">
+              <input type="checkbox" data-check="logic" checked>
+              <span>论证与推导逻辑检查<small>检查论点-论据链条、前提假设与结论是否脱节、因果跳跃（相关当因果）、推导缺步、实验/实证与结论闭环，以及前后数据或概念自相矛盾，逐条定位原文依据</small></span>
+            </label>
+            <label class="check">
+              <input type="checkbox" data-check="knowledge" checked>
+              <span>AI 学科知识库专业诊断<small>调用所选模型自身的学科理论知识库、公式/定理/统计检验适用条件、领域标准实验基线与学术共识，指出概念误用、前提遗漏、方法缺陷与存疑事实，并附上知识库依据</small></span>
+            </label>
+            <label class="check">
+              <input type="checkbox" data-check="structure" checked>
+              <span>学术结构与表达规范<small>检查摘要四要素完备度、引言研究缺口（Research Gap）提炼、章节递进衔接、术语符号一致性与学术行文规范</small></span>
+            </label>
+          </div>
+          <div class="hint">提示：模型知识库诊断深度取决于你在下方所选模型的自身能力与知识储备；标为“高风险待核实”的引文或具体数值请结合原始文献核对。</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="modelSettings">
+      <h2><span class="n">3</span>大模型设置</h2>
+      <p class="desc">与数模主站自动共享已记住的 API Key 与模型选择。推理能力越强、学科知识储备越丰富的模型，专业诊断越深入。</p>
+      <div class="grid2">
+        <div>
+          <label class="f" for="key">API Key</label>
+          <div class="keyrow">
+            <div class="kin"><input type="password" id="key" placeholder="sk-… 粘贴后自动识别服务商" autocomplete="off" spellcheck="false"><button class="eye" id="eye" title="显示/隐藏" aria-label="显示或隐藏 key">◉</button></div>
+            <span class="status" id="st"><span class="dot"></span><span id="stT">未填写</span></span>
+          </div>
+          <div class="errbox" id="err"></div>
+          <label class="check" style="margin-top:12px"><input type="checkbox" id="remember"><span>记住 key<small>只保存在这台电脑的浏览器里，主站与附站通用</small></span></label>
+          <details class="adv" id="adv">
+            <summary>服务商、地址与单价</summary>
+            <label class="f">服务商</label>
+            <select id="prov"><option value="">自动识别</option></select>
+            <label class="f" style="margin-top:10px">Base URL</label>
+            <input type="text" id="base" placeholder="自动识别后填入，也可以填中转或自建网关" spellcheck="false">
+            <div class="hint">改了服务商或地址后会重新获取模型列表。</div>
+            <label class="f" style="margin-top:12px">模型单价（用于估算消耗，按所选模型记住）</label>
+            <div class="prices">
+              <div><label for="pIn">输入 / 百万 tokens</label><input type="number" id="pIn" min="0" step="0.01" placeholder="例如 2"></div>
+              <div><label for="pOut">输出 / 百万 tokens</label><input type="number" id="pOut" min="0" step="0.01" placeholder="例如 8"></div>
+              <div><label for="pCur">币种</label><select id="pCur"><option value="CNY">¥</option><option value="USD">$</option></select></div>
+            </div>
+          </details>
+        </div>
+        <div>
+          <label class="f">审阅与对话模型</label>
+          <div class="combo" id="cmChat"></div>
+          <div class="hint" style="margin-top:8px">建议选择长文本推理与专业知识较强的模型（如 DeepSeek-R1/V3、GPT-4o/o3、Claude Sonnet、Gemini Pro、Qwen-Max 等）。</div>
+          <div style="margin-top:16px"><button class="btn sm" id="testBtn">测试连接</button> <span class="log" id="testOut"></span></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="runbar">
+    <button class="btn primary" id="run" disabled>开始检查</button>
+    <div class="spinner" id="spin"></div>
+    <div class="log" id="log" role="status">先放入至少一篇待检查论文</div>
+  </div>
+
+  <section id="runProgress" class="run-progress" hidden aria-label="检查进度">
+    <div class="progress-heading"><strong id="progressState">审阅中，请等待</strong><span id="progressPercent">0%</span></div>
+    <div id="progressTrack" class="progress-track" role="progressbar" aria-label="检查阶段进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="progressFill"></div></div>
+    <div id="progressDetail" role="status" aria-live="polite">正在准备检查…</div>
+    <small>大模型深度阅读全文并对照学科知识库通常需要 20～90 秒，请耐心等待。</small>
+  </section>
+
+  <section id="results" aria-label="一般论文审阅结果">
+    <div class="rhead">
+      <h2>04 / 问题诊断与修改提示词</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn sm" id="dlReport">下载报告（HTML）</button>
+        <button class="btn sm" id="dlPrompts">下载全部提示词</button>
+        <button class="btn sm" id="dlJson">下载 JSON</button>
+      </div>
+    </div>
+    <p class="desc">每篇论文的逻辑漏洞、学科知识库专业诊断与可直接复制使用的专项修改提示词集中展示在下方。</p>
+    <div class="history-banner" id="histBanner" hidden></div>
+    <div class="card" id="runSummary"><h3>等待检查</h3><p class="desc">放入论文并点击“开始检查”后，将在此展示三维诊断评分、分类问题清单与专项修改提示词。</p></div>
+    <div class="card">
+      <h3>账户与本次消耗</h3>
+      <div class="meter" id="meter">
+        <div><div class="k">账户余额<button class="rf" id="balRf" title="刷新余额">刷新</button></div><div class="v money" id="balV">—</div><div class="s" id="balS">填好 key 后自动查询</div></div>
+        <div><div class="k">本次估算消耗</div><div class="v money" id="costV">—</div><div class="s" id="costS">填写模型单价后自动估算</div></div>
+        <div class="full"><div class="k">本次检查累计用量</div><div class="s" id="useS" style="font-family:var(--mono);color:var(--ink2)">0 次调用 · 输入 0 · 输出 0 tokens</div></div>
+      </div>
+    </div>
+    <div id="papers"></div>
+    <div class="pdf-download">
+      <div><h3>导出完整审阅与修改报告</h3><p>将本次学科识别、三维评分、全部逻辑与知识库问题依据以及专项修改提示词合并导出为本地 PDF。</p></div>
+      <button class="btn primary" id="dlPdf" disabled>一键下载 PDF 报告 ↓</button>
+    </div>
+  </section>
+
+  <!-- === 05 AI 对话与提示词优化 === -->
+  <section class="card" id="chatSection" style="display:none;" aria-label="与 AI 进一步完善提示词">
+    <div class="chat-hd">
+      <h2><span class="n">5</span>与 AI 进一步探讨并完善提示词</h2>
+      <span id="chatModelInfo" class="chat-model-badge"></span>
+    </div>
+    <p class="desc">检查完成后，可在这里继续向所选模型追问某条专业问题的细节，或要求按目标期刊/导师意见进一步定制上方修改提示词。按 <kbd>Ctrl+Enter</kbd> 发送。</p>
+    <div id="chatMessages" class="chat-messages" aria-live="polite" aria-label="对话记录"></div>
+    <div class="chat-input-row">
+      <textarea id="chatInput" class="chat-textarea" rows="3" placeholder="例如：请针对第2条内生性问题补充更具体的工具变量检验改写指令 / 按硕士毕业论文盲审标准加重对实验消融部分的修改要求…"></textarea>
+      <button class="btn primary" id="chatSend">发送</button>
+    </div>
+    <div id="chatStatus" class="log" role="status" aria-live="polite"></div>
+  </section>
+
+  <section class="card" id="history" aria-label="最近查询">
+    <div class="history-head"><h2><span class="n">6</span>最近查询</h2><button class="btn sm" id="histClear" hidden>清空历史</button></div>
+    <p class="desc">最近 10 次一般论文检查记录与追加对话仅保存在本机浏览器中（与数模自查历史互不干扰）。</p>
+    <div id="histList"><p class="none">还没有一般论文检查记录。完成一次检查后会自动保存在这里。</p></div>
+  </section>
+
+  <footer>
+    <p><b>审阅机制说明。</b>附站通过本地解析论文全文后，引导所选大模型同时执行两层检查：一是从文本内部核查论点-论据闭环、因果推理与前后一致性，并对原文引文做确定性归一化定位核验；二是调动该模型自身的学科专业知识库，对照领域理论、定理/统计适用前提与实验规范指出深层专业问题。</p>
+    <p><b>客观边界提示。</b>大模型的知识库受限于其训练截止时间且未联网检索实时文献库：标记为“高风险待核实”的引文细节或统计数据，属于模型基于自身知识储备给出的重点复核线索，请务必对照原始文献或权威数据源做最终确认。</p>
+  </footer>
+</div>
+
+<dialog id="appearanceDialog" class="appearance-dialog" aria-labelledby="appearanceTitle">
+  <div class="appearance-heading">
+    <h2 id="appearanceTitle">界面与画质设置</h2>
+    <span class="appearance-summary-badge" id="appearanceCurrentSummary">科研港夜色 · 高清标准</span>
+    <button type="button" data-close-appearance aria-label="关闭界面设置">×</button>
+  </div>
+  <p class="appearance-intro">自由切换主题画卷、四档渲染画质、排版尺度与简洁模式。所有设置即时生效，主站与附站同步共享。</p>
+
+  <div class="ap-tabs" role="tablist" aria-label="界面设置分类">
+    <button type="button" class="ap-tab on" role="tab" aria-selected="true" data-ap-tab="themes">主题画卷</button>
+    <button type="button" class="ap-tab" role="tab" aria-selected="false" data-ap-tab="graphics">画质与背景</button>
+    <button type="button" class="ap-tab" role="tab" aria-selected="false" data-ap-tab="typography">排版与布局</button>
+    <button type="button" class="ap-tab" role="tab" aria-selected="false" data-ap-tab="assist">浏览与辅助</button>
+  </div>
+
+  <div class="ap-pane" data-ap-pane="themes">
+    <fieldset>
+      <legend>场景预设（保留当前所选主题）</legend>
+      <div class="preset-strip">
+        <button type="button" class="preset-btn" data-appearance-preset="cinema"><b>原画沉浸</b><small>极致原画 · 通透景深</small></button>
+        <button type="button" class="preset-btn" data-appearance-preset="review"><b>专注审稿</b><small>窄版舒适 · 大字精读</small></button>
+        <button type="button" class="preset-btn" data-appearance-preset="concise"><b>简洁速览</b><small>收起横幅 · 直达结果</small></button>
+        <button type="button" class="preset-btn" data-appearance-preset="eco"><b>极速省电</b><small>纯色实底 · 零动态负载</small></button>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>选择主题（平等陈列）</legend>
+      <div class="theme-options">
+        <label class="theme-choice"><input type="radio" name="theme" value="harbor"><span><span class="theme-swatches"><i style="background:#080e1a"></i><i style="background:#6fe7fb"></i><i style="background:#edf4ff"></i></span><b>科研港夜色</b></span><small>海港夜景 · 冷光玻璃</small></label>
+        <label class="theme-choice"><input type="radio" name="theme" value="cyber"><span><span class="theme-swatches"><i style="background:#0b081c"></i><i style="background:#2de2e6"></i><i style="background:#ff4fa3"></i></span><b>霓虹雨夜</b></span><small>赛博雨城 · 双色霓虹</small></label>
+        <label class="theme-choice"><input type="radio" name="theme" value="obsidian"><span><span class="theme-swatches"><i style="background:#0b0f17"></i><i style="background:#7cc4ff"></i><i style="background:#34d399"></i></span><b>曜石深空</b></span><small>无图静谧 · 夜间码字</small></label>
+        <label class="theme-choice"><input type="radio" name="theme" value="porcelain"><span><span class="theme-swatches"><i style="background:#c8d5e4"></i><i style="background:#2b64a6"></i><i style="background:#1d3147"></i></span><b>雾蓝灰</b></span><small>清朗蓝灰 · 日间工作台</small></label>
+        <label class="theme-choice"><input type="radio" name="theme" value="jade"><span><span class="theme-swatches"><i style="background:#eef6f2"></i><i style="background:#217362"></i><i style="background:#1b3b32"></i></span><b>青瓷绿</b></span><small>温润青绿 · 久读护眼</small></label>
+        <label class="theme-choice"><input type="radio" name="theme" value="paper"><span><span class="theme-swatches"><i style="background:#f8f4ec"></i><i style="background:#865d25"></i><i style="background:#3a3326"></i></span><b>暖纸金</b></span><small>书卷纸感 · 沉静审阅</small></label>
+        <label class="theme-choice"><input type="radio" name="theme" value="system"><span><span class="theme-swatches"><i style="background:#c8d5e4"></i><i style="background:#080e1a"></i><i style="background:#2b64a6"></i></span><b>跟随系统</b></span><small>随系统日夜自动切换</small></label>
+      </div>
+    </fieldset>
+  </div>
+
+  <div class="ap-pane" data-ap-pane="graphics" hidden>
+    <fieldset>
+      <legend>渲染画质挡位</legend>
+      <div class="quality-grid">
+        <label class="quality-choice"><input type="radio" name="quality" value="ultra"><span><b>极致原画</b></span><small>高倍率超清光影画布、细腻光学颗粒与深层毛玻璃折射</small></label>
+        <label class="quality-choice"><input type="radio" name="quality" value="high"><span><b>高清标准</b></span><small>30fps 动态场景光效与标准磨砂玻璃，兼顾观感与帧率</small></label>
+        <label class="quality-choice"><input type="radio" name="quality" value="balanced"><span><b>均衡流畅</b></span><small>保留高清静态背景，暂停连续光效重绘，空闲 GPU 零占用</small></label>
+        <label class="quality-choice"><input type="radio" name="quality" value="saver"><span><b>极速省电</b></span><small>关闭背景插画与透明模糊，纯色实底渲染，长文批处理最快</small></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>背景与材质细节</legend>
+      <div class="appearance-controls">
+        <label><span class="control-title">场景背景强度<output id="appearanceBackgroundValue">62%</output></span><input type="range" name="background" min="0" max="100" step="1" aria-label="背景强度"></label>
+        <label>面板材质质感<select name="glass"><option value="vivid">通透深景玻璃</option><option value="standard">标准磨砂半透</option><option value="solid">纯色高对比实底</option></select></label>
+      </div>
+    </fieldset>
+  </div>
+
+  <div class="ap-pane" data-ap-pane="typography" hidden>
+    <fieldset>
+      <legend>字号、字体与版心尺度</legend>
+      <div class="appearance-controls">
+        <label><span class="control-title">界面字号<output id="appearanceSizeValue">16 px</output></span><input type="range" name="size" min="14" max="20" step="1" aria-label="界面字号"></label>
+        <label><span class="control-title">阅读行距<output id="appearanceLeadingValue">1.8</output></span><input type="range" name="leading" min="1.5" max="2.2" step="0.1" aria-label="阅读行距"></label>
+        <label>正文字体风格<select name="font"><option value="sans">清晰无衬线黑体</option><option value="serif">书卷衬线宋体</option><option value="mono">等宽技术代码体</option></select></label>
+        <label>工作台版心宽度<select name="width"><option value="focus">专注窄栏（1020 px）</option><option value="standard">标准均衡（1280 px）</option><option value="wide">宽屏对照（1520 px）</option></select></label>
+        <label>卡片信息密度<select name="density"><option value="compact">紧凑速览</option><option value="comfortable">标准舒适</option><option value="spacious">舒朗留白</option></select></label>
+      </div>
+    </fieldset>
+  </div>
+
+  <div class="ap-pane" data-ap-pane="assist" hidden>
+    <fieldset>
+      <legend>简洁浏览与无障碍辅助</legend>
+      <div class="appearance-checks">
+        <label class="appearance-check-card"><input type="checkbox" name="concise"><span><b>简洁浏览模式</b><small>隐藏首屏横幅、卡片说明文字与页脚注释，一屏直达上传、设置与检查结果</small></span></label>
+        <label class="appearance-check-card"><input type="checkbox" name="contrast"><span><b>增强文字与边框对比度</b><small>加深正文墨色与控件分隔线，提升强光环境与投影仪展示清晰度</small></span></label>
+        <label class="appearance-check-card"><input type="checkbox" name="motion"><span><b>减少动态与平滑滚动</b><small>停用过渡动画、流光进度条与平滑滚动定位</small></span></label>
+      </div>
+    </fieldset>
+  </div>
+
+  <p class="appearance-status" role="status" aria-live="polite"></p>
+  <div class="appearance-footer"><button type="button" class="btn" data-reset-appearance>恢复默认</button><button type="button" class="btn primary" data-appearance-done>完成</button></div>
+</dialog>
+
+<script type="module" src="scene.js?v=score13"></script>
+<script type="module" src="general-app.js?v=general1"></script>
+<script type="module" src="chat.js?v=general1"></script>
+
+<script>
+function initKaTeX() {
+  var opts = {
+    delimiters: [
+      {left: '$$', right: '$$', display: true},
+      {left: '$', right: '$', display: false},
+      {left: '\\(', right: '\\)', display: false},
+      {left: '\\[', right: '\\]', display: true}
+    ],
+    ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code', 'option'],
+    throwOnError: false
+  };
+  function renderMath(el) {
+    if (el && typeof renderMathInElement === 'function') {
+      renderMathInElement(el, opts);
+    }
+  }
+  var queue = new Set(), scheduled = false;
+  function flush() {
+    scheduled = false;
+    queue.forEach(function(node) { if (node.isConnected) renderMath(node); });
+    queue.clear();
+  }
+  ['#papers', '#chatMessages'].forEach(function(sel) {
+    var root = document.querySelector(sel);
+    if (!root) return;
+    renderMath(root);
+    new MutationObserver(function(mutations) {
+      mutations.forEach(function(m) {
+        m.addedNodes.forEach(function(node) {
+          if (node.nodeType === 1) queue.add(node);
+        });
+      });
+      if (queue.size && !scheduled) {
+        scheduled = true;
+        requestAnimationFrame(flush);
+      }
+    }).observe(root, {childList: true, subtree: true});
+  });
+}
+</script>
+</body>
+</html>
