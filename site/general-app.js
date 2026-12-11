@@ -23,6 +23,7 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "
 const ALLOWED = /\.(pdf|docx|txt|md|tex)$/i;
 const files = [];
 let last = null;
+let currentBatch = [];
 
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
@@ -508,6 +509,7 @@ $("#run").onclick = async () => {
   log.style.color = "";
 
   let completed = false, failure = null;
+  let batch = [], partialNote = "";
   runAbort = new AbortController();
   lockDetection(true);
   const say = async m => { log.textContent = "审阅中 · " + m; setProgress(progressValue, m); await tick(); };
@@ -523,7 +525,8 @@ $("#run").onclick = async () => {
     }
     for (const d of docs) if (d.sentences.length < 3) toast(`${d.name} 提取出的文字极少，可能是扫描版图片 PDF`);
 
-    const reviews = [], prompts = [];
+    const failures = [];
+    const baseTime = Date.now();
     for (let i = 0; i < docs.length; i++) {
       const basePct = 25 + 65 * (i / docs.length);
       const spanPct = 65 / docs.length;
@@ -554,8 +557,9 @@ $("#run").onclick = async () => {
       };
       setProgress(basePct, `正在向 ${settings.model} 发送论文：${docs[i].name}…`);
       const hb = setInterval(updateLiveStatus, 1000);
+      let rev = null;
       try {
-        const rev = await reviewGeneralPaper(docs[i], cli, {
+        rev = await reviewGeneralPaper(docs[i], cli, {
           ...settings,
           signal: runAbort.signal,
           onCampusSaving: stat => tjPerks.showSavedStats(stat),
@@ -564,29 +568,41 @@ $("#run").onclick = async () => {
             updateLiveStatus();
           },
         }, E.locateQuote);
-        reviews.push(rev);
-        prompts.push(buildGeneralPrompt(docs[i], rev, settings));
+      } catch (e) {
+        if (e?.userCancelled || runAbort?.signal?.aborted) throw e;
+        failures.push({ name: docs[i].name, message: e.message });
+        toast(`${docs[i].name} 审阅失败：${e.message}`);
       } finally {
         clearInterval(hb);
       }
+      if (!rev) {
+        setProgress(basePct + spanPct, `${docs[i].name} 审阅失败，继续下一篇…`);
+        continue;
+      }
+      // 每篇论文独立成一条查询记录，完成即存。runTime 倒序分配，使历史列表中同批次按上传顺序排列
+      const rec = {
+        runTime: baseTime + (docs.length - 1 - i),
+        batchId: String(baseTime),
+        batchIndex: i + 1,
+        batchSize: docs.length,
+        docs: [docs[i]],
+        reviews: [rev],
+        prompts: [buildGeneralPrompt(docs[i], rev, settings)],
+        customPrompts: {},
+        settings,
+        accountText: $("#meter").innerText,
+        usage: { ...usage },
+      };
+      batch.push(rec);
+      await saveHistory(rec);
       setProgress(basePct + spanPct, `已完成审阅：${docs[i].name}`);
     }
+    if (!batch.length) throw new Error(failures[0]?.message || "所有论文均审阅失败");
+    if (failures.length) partialNote = `已完成 ${batch.length}/${docs.length} 篇，失败：${failures.map(f => f.name).join("、")}（${failures[0].message}）`;
 
     setProgress(94, "正在整理诊断报告与修改提示词…");
     await refreshBalance(true);
-    last = {
-      runTime: Date.now(),
-      docs,
-      reviews,
-      prompts,
-      customPrompts: {},
-      settings,
-      accountText: $("#meter").innerText,
-      usage: { ...usage },
-    };
-    showResults(last);
-    await saveHistory(last);
-    setProgress(100, "全部论文检查与提示词生成已完成");
+    setProgress(100, partialNote || "全部论文检查与提示词生成已完成");
     completed = true;
   } catch (e) {
     failure = e.message;
@@ -597,9 +613,10 @@ $("#run").onclick = async () => {
     runAbort = null;
     lockDetection(false);
     renderUpload();
+    if (batch.length) presentBatch(batch);
     if (completed) {
-      log.textContent = "检查完成";
-      $("#progressState").textContent = "检查完成";
+      log.textContent = partialNote || "检查完成";
+      $("#progressState").textContent = partialNote ? "部分完成" : "检查完成";
     } else {
       $("#progressState").textContent = "检查未完成，可重试";
       $("#runProgress").classList.add("failed");
@@ -716,13 +733,37 @@ function summaryPanel(r) {
   }).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`;
 }
 
-function showResults(r) {
+function renderBatchTabs() {
+  const box = $("#batchTabs");
+  if (!box) return;
+  if (currentBatch.length < 2) { box.hidden = true; box.innerHTML = ""; return; }
+  const curId = last?.runTime;
+  box.hidden = false;
+  box.innerHTML = `<span class="bt-label">本次共 ${currentBatch.length} 篇，已拆为独立查询结果，点击切换查看：</span>` + currentBatch.map((rec, i) => {
+    const sc = rec.reviews?.[0]?.scores?.overall;
+    return `<button type="button" class="bt-tab${rec.runTime === curId ? " on" : ""}" data-bt="${i}" title="${esc(rec.docs[0].name)}"><span class="bt-no">${rec.batchIndex}/${rec.batchSize}</span><span class="bt-name">${esc(rec.docs[0].name)}</span>${sc != null ? `<b>${sc}</b>` : ""}</button>`;
+  }).join("");
+  box.querySelectorAll("[data-bt]").forEach(b => b.onclick = () => {
+    last = currentBatch[+b.dataset.bt];
+    renderBatchTabs();
+    showResults(last, { scroll: false });
+  });
+}
+function presentBatch(batch) {
+  currentBatch = batch;
+  last = batch[0];
+  renderBatchTabs();
+  showResults(last);
+}
+
+function showResults(r, opts = {}) {
   const banner = $("#histBanner");
   if (banner) {
     banner.hidden = !r.fromHistory;
-    if (r.fromHistory) banner.textContent = `正在查看 ${fmtTime(r.fromHistory)} 的历史检查记录。账户余额显示的是当前实时状态。`;
+    if (r.fromHistory) banner.textContent = `正在查看 ${fmtTime(r.fromHistory)} 的历史检查记录${r.batchSize > 1 ? `（同批次第 ${r.batchIndex}/${r.batchSize} 篇，其他篇在下方“最近查询”中切换）` : ""}。账户余额显示的是当前实时状态。`;
   }
-  document.querySelectorAll(".hist-item").forEach(el => el.classList.toggle("current", r.fromHistory && +el.dataset.time === r.fromHistory));
+  const rid = r.fromHistory || r.runTime;
+  document.querySelectorAll(".hist-item").forEach(el => el.classList.toggle("current", +el.dataset.time === rid));
   $("#dlPdf").disabled = false;
   $("#results").style.display = "block";
   $("#runSummary").innerHTML = summaryPanel(r);
@@ -746,7 +787,7 @@ function showResults(r) {
   });
 
   window.dispatchEvent(new CustomEvent("papersim:results", { detail: { runId: r.fromHistory || r.runTime, fromHistory: !!r.fromHistory } }));
-  $("#results").scrollIntoView({ behavior: scrollMode() });
+  if (opts.scroll !== false) $("#results").scrollIntoView({ behavior: scrollMode() });
 }
 
 /* ---------------- 复制与多格式导出 ---------------- */
@@ -767,7 +808,11 @@ function download(name, content, type) {
 }
 const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
 
-$("#dlPrompts").onclick = () => last && download(`papersim_一般论文修改提示词_${stamp()}.md`, last.prompts.join("\n\n---\n\n"), "text/markdown");
+$("#dlPrompts").onclick = () => {
+  if (!last) return;
+  const group = currentBatch.length > 1 && currentBatch.includes(last) ? currentBatch : [last];
+  download(`papersim_一般论文修改提示词_${stamp()}.md`, group.flatMap(r => r.prompts).join("\n\n---\n\n"), "text/markdown");
+};
 $("#dlJson").onclick = () => {
   if (!last) return;
   const out = last.docs.map((d, i) => ({
@@ -859,6 +904,9 @@ async function histAll() { return (await idbReq((await histStore("readonly")).ge
 function toRecord(r) {
   return {
     time: r.runTime || Date.now(),
+    batchId: r.batchId || null,
+    batchIndex: r.batchIndex || 1,
+    batchSize: r.batchSize || 1,
     settings: r.settings,
     accountText: r.accountText || "",
     docs: r.docs.map(d => ({ name: d.name, text: d.text, sentences: d.sentences, nWords: d.nWords })),
@@ -909,7 +957,7 @@ async function renderHistory() {
       return `<li><span class="hist-name">${esc(d.name)}</span><span class="hist-m">${bits || "—"}</span></li>`;
     }).join("") + (rec.docs.length > 4 ? `<li class="hist-more">另有 ${rec.docs.length - 4} 篇</li>` : "");
     return `<article class="hist-item${last?.fromHistory === rec.time ? " current" : ""}" data-time="${rec.time}">
-      <div class="hist-top"><b>${fmtTime(rec.time)}</b><span>${rec.docs.length} 篇 · ${esc(rec.settings?.model || "—")}</span>
+      <div class="hist-top"><b>${fmtTime(rec.time)}</b>${rec.batchSize > 1 ? `<span class="hist-batch">批次 ${rec.batchIndex}/${rec.batchSize}</span>` : ""}<span>${rec.docs.length} 篇 · ${esc(rec.settings?.model || "—")}</span>
         <span class="hist-acts"><button class="btn sm" data-view="${rec.id}">查看</button><button class="btn sm ghost" data-del="${rec.id}">删除</button></span></div>
       <ul>${rows}</ul></article>`;
   }).join("");
@@ -921,6 +969,8 @@ async function viewHistory(id) {
   const rec = await idbReq((await histStore("readonly")).get(id));
   if (!rec) { renderHistory(); return; }
   last = { ...rec, fromHistory: rec.time };
+  currentBatch = [];
+  renderBatchTabs();
   showResults(last);
 }
 $("#histClear").onclick = async e => {

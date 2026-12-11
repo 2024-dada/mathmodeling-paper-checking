@@ -115,6 +115,16 @@ input:focus,select:focus,textarea:focus{border-color:var(--cyan)!important;outli
 .chat-think summary{cursor:pointer;font-family:var(--mono);font-size:11.5px;color:var(--violet);user-select:none}
 .chat-think div{margin-top:6px;white-space:pre-wrap;color:var(--ink3);max-height:180px;overflow:auto}
 .progress-actions{display:flex;align-items:center;gap:10px}
+.batch-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 16px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--field)}
+.batch-tabs[hidden]{display:none}
+.bt-label{font-size:12.5px;color:var(--ink3);margin-right:4px}
+.bt-tab{display:inline-flex;align-items:center;gap:7px;max-width:260px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink2);font:inherit;font-size:12.5px;cursor:pointer;transition:border-color .15s,background .15s,color .15s}
+.bt-tab:hover{border-color:var(--cyan);color:var(--ink)}
+.bt-tab.on{background:var(--accent-soft);border-color:var(--cyan);color:var(--ink);font-weight:650}
+.bt-no{font:700 11px var(--mono);color:var(--cyan)}
+.bt-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bt-tab b{font:700 12px var(--mono);color:var(--mint)}
+.hist-batch{font:700 11px var(--mono);padding:1px 8px;border-radius:999px;border:1px solid color-mix(in srgb,var(--cyan) 50%,var(--line));color:var(--cyan)}
 
 .gauge button{background:var(--panel2);border-color:var(--line);border-radius:5px 5px 0 0}
 .gauge button.lit{box-shadow:none}
