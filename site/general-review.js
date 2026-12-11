@@ -1,5 +1,5 @@
-// 一般学术论文逻辑审阅、学科知识库诊断与专项修改提示词生成
-import { locateQuote } from "./engine.js";
+﻿// 一般学术论文逻辑审阅、学科知识库诊断与专项修改提示词生成
+import { locateQuote } from "./engine.js?v=tongji3";
 import { compactPaperForCampus, TONGJI_ACADEMIC_ADDON } from "./tongji.js";
 
 export const PAPER_TYPES = {
@@ -374,3 +374,4 @@ export function buildGeneralPrompt(doc, review, opt = {}) {
 
   return sections.filter(s => s !== undefined).join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
+

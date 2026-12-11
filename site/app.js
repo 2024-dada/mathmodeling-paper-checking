@@ -1,4 +1,4 @@
-import * as E from "./engine.js?v=tongji1";
+﻿import * as E from "./engine.js?v=tongji3";
 import {
   isTongjiEndpoint,
   groupTongjiModels,
@@ -883,3 +883,4 @@ window.addEventListener("papersim:prompt-updated", async e => {
   } catch (err) { console.error("同步更新历史提示词失败", err); }
 });
 renderHistory();
+

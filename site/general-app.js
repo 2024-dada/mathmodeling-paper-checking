@@ -1,5 +1,5 @@
-// 一般论文检查附站前端交互：文件提取、API 调度、诊断渲染、导出与本地历史记录
-import * as E from "./engine.js?v=tongji1";
+﻿// 一般论文检查附站前端交互：文件提取、API 调度、诊断渲染、导出与本地历史记录
+import * as E from "./engine.js?v=tongji3";
 import { pdfToText } from "./pdftext.js?v=score13";
 import { reportPdf } from "./reportpdf.js";
 import { docxToText } from "./docxtext.js";
@@ -15,7 +15,7 @@ import {
   getTongjiPerkPrefs,
   mountTongjiPerkCard,
   burstTongjiSakura,
-} from "./tongji.js?v=tongji2";
+} from "./tongji.js?v=tongji3";
 
 const $ = s => document.querySelector(s);
 const scrollMode = () => document.documentElement.dataset.motion === "reduce" || matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
@@ -531,9 +531,13 @@ $("#run").onclick = async () => {
       let streamState = { phase: "waiting", reasoningChars: 0, contentChars: 0 };
       const updateLiveStatus = () => {
         const sec = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
-        if (streamState.phase === "waiting") {
+        if (streamState.phase === "waiting" || streamState.phase === "connected") {
           const waitCreep = Math.min(spanPct * 0.14, (sec / 45) * spanPct * 0.14);
-          const msg = `正在等待 ${settings.model} 首字响应（已等待 ${sec}s · 长文预填充或推理模型排队可能较慢）…`;
+          const linked = streamState.phase === "connected";
+          const slow = sec > 120 ? "（已超过 2 分钟无任何输出：网关可能排队或模型预填充中，可点“取消”后换用「同济推荐」极速模型重试）" : "";
+          const msg = linked
+            ? `已连接 ${settings.model}，网关已开始回包（${streamState.chunks || 0} 个空心跳块），等待首个输出字符（${sec}s）${slow}…`
+            : `正在等待 ${settings.model} 首字响应（已等待 ${sec}s · 长文预填充或推理模型排队可能较慢）${slow}…`;
           log.textContent = "审阅中 · " + msg;
           setProgress(basePct + waitCreep, msg);
         } else if (streamState.phase === "thinking") {
@@ -943,3 +947,4 @@ window.addEventListener("papersim:prompt-updated", e => {
 });
 
 renderHistory();
+

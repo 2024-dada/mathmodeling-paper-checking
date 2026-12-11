@@ -767,7 +767,7 @@ export class Client {
 
       const reader = r.body.getReader();
       const decoder = new TextDecoder();
-      let buf = "", content = "", reasoning = "", lastUsage = null;
+      let buf = "", content = "", reasoning = "", lastUsage = null, chunks = 0;
       const consumeLine = line => {
         const trimmed = line.trim();
         if (!trimmed.startsWith("data:")) return;
@@ -775,15 +775,19 @@ export class Client {
         if (!payload || payload === "[DONE]") return;
         let chunk;
         try { chunk = JSON.parse(payload); } catch { return; }
+        chunks++;
         if (chunk.usage) lastUsage = chunk.usage;
         const delta = chunk.choices?.[0]?.delta || chunk.choices?.[0]?.message || {};
-        if (typeof delta.reasoning_content === "string") reasoning += delta.reasoning_content;
+        for (const f of ["reasoning_content", "reasoning", "thinking"]) if (typeof delta[f] === "string") reasoning += delta[f];
         if (typeof delta.content === "string") content += delta.content;
         const inInlineThink = content.includes("<think>") && !content.includes("</think>");
+        const thinkChars = reasoning.length + (inInlineThink ? content.length : 0);
+        const outChars = inInlineThink ? 0 : content.length;
         opts.onProgress?.({
-          phase: (content.length > 0 && !inInlineThink) ? "content" : "thinking",
-          reasoningChars: reasoning.length + (inInlineThink ? content.length : 0),
-          contentChars: inInlineThink ? 0 : content.length,
+          phase: outChars > 0 ? "content" : thinkChars > 0 ? "thinking" : "connected",
+          reasoningChars: thinkChars,
+          contentChars: outChars,
+          chunks,
         });
       };
 
