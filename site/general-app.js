@@ -1,5 +1,5 @@
 // 一般论文检查附站前端交互：文件提取、API 调度、诊断渲染、导出与本地历史记录
-import * as E from "./engine.js?v=score13";
+import * as E from "./engine.js?v=general2";
 import { pdfToText } from "./pdftext.js?v=score13";
 import { reportPdf } from "./reportpdf.js";
 import { docxToText } from "./docxtext.js";
@@ -8,7 +8,7 @@ import {
   GENERAL_PROMPT_MODES,
   reviewGeneralPaper,
   buildGeneralPrompt,
-} from "./general-review.js?v=general1";
+} from "./general-review.js?v=general2";
 
 const $ = s => document.querySelector(s);
 const scrollMode = () => document.documentElement.dataset.motion === "reduce" || matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
@@ -31,10 +31,10 @@ function toast(m) {
 }
 const tick = () => new Promise(r => setTimeout(r, 0));
 
-let detecting = false, inputGeneration = 0, progressValue = 0;
+let detecting = false, inputGeneration = 0, progressValue = 0, runAbort = null;
 function blocked() {
   if (!detecting) return false;
-  toast("正在审阅中，请等待本次检查结束后再操作");
+  toast("正在审阅中，请等待本次检查结束或点击“取消”");
   return true;
 }
 function setProgress(value, detail) {
@@ -60,6 +60,8 @@ function lockDetection(lock) {
   $("#spin").style.display = lock ? "block" : "none";
   $("#progressState").textContent = lock ? "审阅中，请等待" : "检查完成";
   $("#progressTrack").setAttribute("aria-busy", String(lock));
+  const cancelBtn = $("#cancelRun");
+  if (cancelBtn) cancelBtn.hidden = !lock;
   if (lock) {
     window.dispatchEvent(new CustomEvent("papersim:run-start"));
     inputGeneration++;
@@ -72,6 +74,9 @@ function lockDetection(lock) {
     $("#runProgress").scrollIntoView({ behavior: scrollMode(), block: "center" });
   }
 }
+$("#cancelRun")?.addEventListener("click", () => {
+  if (runAbort) runAbort.abort();
+});
 document.addEventListener("click", e => {
   if (!detecting) return;
   const r = $("#analysisInputs").getBoundingClientRect(), result = $("#results").getBoundingClientRect();
@@ -338,10 +343,22 @@ let seq = 0, timer = null;
 function status(kind, text) { $("#st").className = "status " + kind; $("#stT").textContent = text; }
 function showErr(t) { const e = $("#err"); e.textContent = t || ""; e.style.display = t ? "block" : "none"; }
 
+function syncQuickProv() {
+  const cur = $("#prov").value;
+  document.querySelectorAll("#quickProv [data-qp]").forEach(b => {
+    b.classList.toggle("on", b.dataset.qp === cur);
+  });
+}
+function persistEndpoint() {
+  if (!$("#remember").checked) return;
+  store.set("ps_prov", $("#prov").value || null);
+  store.set("ps_base", $("#base").value.trim() || null);
+}
+
 async function detectModels(autoOpen = true) {
   const key = $("#key").value.trim(), my = ++seq;
   showErr("");
-  if (!key) { status("", "未填写"); chat.disable(); provider = null; refreshBalance(); renderUpload(); return; }
+  if (!key) { status("", "未填写"); chat.disable(); provider = null; syncQuickProv(); refreshBalance(); renderUpload(); return; }
   if (key.length < 16) { status("", "key 太短"); renderUpload(); return; }
   status("busy", "识别中…");
   const base = $("#base").value.trim();
@@ -350,6 +367,8 @@ async function detectModels(autoOpen = true) {
   if (r.base && !base) $("#base").value = r.base;
   if (r.provider) $("#prov").value = E.PROVIDERS[r.provider] ? r.provider : "custom";
   provider = r.provider || null;
+  syncQuickProv();
+  persistEndpoint();
   balance = null;
   refreshBalance();
   if (r.ok) {
@@ -374,14 +393,36 @@ $("#key").addEventListener("input", () => {
 });
 $("#key").addEventListener("paste", () => { clearTimeout(timer); timer = setTimeout(detectModels, 50); });
 $("#eye").onclick = () => { const k = $("#key"); k.type = k.type === "password" ? "text" : "password"; };
-$("#remember").onchange = e => { store.set("ps_remember", e.target.checked ? "1" : null); store.set("ps_key", e.target.checked ? $("#key").value.trim() : null); };
+$("#remember").onchange = e => {
+  const on = e.target.checked;
+  store.set("ps_remember", on ? "1" : null);
+  store.set("ps_key", on ? $("#key").value.trim() : null);
+  store.set("ps_prov", on ? ($("#prov").value || null) : null);
+  store.set("ps_base", on ? ($("#base").value.trim() || null) : null);
+};
 $("#prov").onchange = e => {
   const p = E.PROVIDERS[e.target.value];
   $("#base").value = p ? p.base : "";
+  syncQuickProv();
+  persistEndpoint();
   if (e.target.value === "custom") { $("#base").focus(); return; }
   detectModels();
 };
-$("#base").addEventListener("change", () => detectModels());
+$("#base").addEventListener("change", () => { persistEndpoint(); detectModels(); });
+document.querySelectorAll("#quickProv [data-qp]").forEach(btn => {
+  btn.onclick = () => {
+    const qp = btn.dataset.qp;
+    $("#prov").value = qp;
+    $("#base").value = qp && E.PROVIDERS[qp] ? E.PROVIDERS[qp].base : "";
+    syncQuickProv();
+    persistEndpoint();
+    if ($("#key").value.trim().length >= 16) detectModels(true);
+    else {
+      status("", qp === "tongji" ? "已选同济 AGI · 请填 key" : "未填写");
+      $("#key").focus();
+    }
+  };
+});
 const client = (track = true) => chat.value ? new E.Client({ key: $("#key").value.trim(), base: $("#base").value.trim(), model: chat.value, onUsage: track ? showUsage : null }) : null;
 $("#testBtn").onclick = async () => {
   const out = $("#testOut");
@@ -399,6 +440,10 @@ $("#testBtn").onclick = async () => {
 };
 if (store.get("ps_remember")) {
   $("#remember").checked = true;
+  const sp = store.get("ps_prov"), sb = store.get("ps_base");
+  if (sp && (E.PROVIDERS[sp] || sp === "custom")) $("#prov").value = sp;
+  if (sb) $("#base").value = sb;
+  syncQuickProv();
   const k = store.get("ps_key");
   if (k) { $("#key").value = k; setTimeout(() => detectModels(false), 300); }
 }
@@ -441,6 +486,7 @@ $("#run").onclick = async () => {
   log.style.color = "";
 
   let completed = false, failure = null;
+  runAbort = new AbortController();
   lockDetection(true);
   const say = async m => { log.textContent = "审阅中 · " + m; setProgress(progressValue, m); await tick(); };
 
@@ -457,12 +503,46 @@ $("#run").onclick = async () => {
 
     const reviews = [], prompts = [];
     for (let i = 0; i < docs.length; i++) {
-      await say(`调用 ${settings.model} 审阅逻辑与学科知识库（${i + 1}/${docs.length}：${docs[i].name}）…`);
-      setProgress(25 + 65 * (i / docs.length), `正在深度审阅：${docs[i].name}`);
-      const rev = await reviewGeneralPaper(docs[i], cli, settings, E.locateQuote);
-      reviews.push(rev);
-      prompts.push(buildGeneralPrompt(docs[i], rev, settings));
-      setProgress(25 + 65 * ((i + 1) / docs.length), `已完成审阅：${docs[i].name}`);
+      const basePct = 25 + 65 * (i / docs.length);
+      const spanPct = 65 / docs.length;
+      const startedAt = Date.now();
+      let streamState = { phase: "waiting", reasoningChars: 0, contentChars: 0 };
+      const updateLiveStatus = () => {
+        const sec = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+        if (streamState.phase === "waiting") {
+          const waitCreep = Math.min(spanPct * 0.14, (sec / 45) * spanPct * 0.14);
+          const msg = `正在等待 ${settings.model} 首字响应（已等待 ${sec}s · 长文预填充或推理模型排队可能较慢）…`;
+          log.textContent = "审阅中 · " + msg;
+          setProgress(basePct + waitCreep, msg);
+        } else if (streamState.phase === "thinking") {
+          const thinkRatio = Math.min(0.45, 0.14 + (streamState.reasoningChars / 4500) * 0.31);
+          const msg = `模型正在深度思考推理（${i + 1}/${docs.length}）· 已思考 ${fmtN(streamState.reasoningChars)} 字（${sec}s）…`;
+          log.textContent = "审阅中 · " + msg;
+          setProgress(basePct + spanPct * thinkRatio, msg);
+        } else {
+          const genRatio = Math.min(0.95, 0.45 + (streamState.contentChars / 3200) * 0.50);
+          const msg = `正在接收诊断与修改建议（${i + 1}/${docs.length}）· 已生成 ${fmtN(streamState.contentChars)} 字（${sec}s）…`;
+          log.textContent = "审阅中 · " + msg;
+          setProgress(basePct + spanPct * genRatio, msg);
+        }
+      };
+      setProgress(basePct, `正在向 ${settings.model} 发送论文：${docs[i].name}…`);
+      const hb = setInterval(updateLiveStatus, 1000);
+      try {
+        const rev = await reviewGeneralPaper(docs[i], cli, {
+          ...settings,
+          signal: runAbort.signal,
+          onProgress: st => {
+            streamState = st;
+            updateLiveStatus();
+          },
+        }, E.locateQuote);
+        reviews.push(rev);
+        prompts.push(buildGeneralPrompt(docs[i], rev, settings));
+      } finally {
+        clearInterval(hb);
+      }
+      setProgress(basePct + spanPct, `已完成审阅：${docs[i].name}`);
     }
 
     setProgress(94, "正在整理诊断报告与修改提示词…");
@@ -487,6 +567,7 @@ $("#run").onclick = async () => {
     $("#runSummary").textContent = "本次检查未完成：" + e.message;
     console.error(e);
   } finally {
+    runAbort = null;
     lockDetection(false);
     renderUpload();
     if (completed) {

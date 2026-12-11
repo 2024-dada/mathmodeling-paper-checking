@@ -1,4 +1,4 @@
-import * as E from "./engine.js?v=score13";
+import * as E from "./engine.js?v=general2";
 import { pdfToText } from "./pdftext.js?v=score13";
 import { reportPdf } from "./reportpdf.js";
 import { docxToText } from "./docxtext.js";
@@ -361,10 +361,22 @@ let seq = 0, timer = null;
 function status(kind, text) { $("#st").className = "status " + kind; $("#stT").textContent = text; }
 function showErr(t) { const e = $("#err"); e.textContent = t || ""; e.style.display = t ? "block" : "none"; }
 
+function syncQuickProv() {
+  const cur = $("#prov").value;
+  document.querySelectorAll("#quickProv [data-qp]").forEach(b => {
+    b.classList.toggle("on", b.dataset.qp === cur);
+  });
+}
+function persistEndpoint() {
+  if (!$("#remember").checked) return;
+  store.set("ps_prov", $("#prov").value || null);
+  store.set("ps_base", $("#base").value.trim() || null);
+}
+
 async function detectModels(autoOpen = true) {
   const key = $("#key").value.trim(), my = ++seq;
   showErr("");
-  if (!key) { status("", "未填写"); chat.disable(); embed.disable(); syncOpts(); provider = null; refreshBalance(); return; }
+  if (!key) { status("", "未填写"); chat.disable(); embed.disable(); syncOpts(); provider = null; syncQuickProv(); refreshBalance(); return; }
   if (key.length < 16) { status("", "key 太短"); return; }
   status("busy", "识别中…");
   const base = $("#base").value.trim();
@@ -373,6 +385,8 @@ async function detectModels(autoOpen = true) {
   if (r.base && !base) $("#base").value = r.base;
   if (r.provider) $("#prov").value = E.PROVIDERS[r.provider] ? r.provider : "custom";
   provider = r.provider || null; balance = null;
+  syncQuickProv();
+  persistEndpoint();
   refreshBalance();
   if (r.ok) {
     status("ok", `${r.providerName} · ${r.chat.length} 个对话模型`);
@@ -396,14 +410,36 @@ $("#key").addEventListener("input", () => {
 });
 $("#key").addEventListener("paste", () => { clearTimeout(timer); timer = setTimeout(detectModels, 50); });
 $("#eye").onclick = () => { const k = $("#key"); k.type = k.type === "password" ? "text" : "password"; };
-$("#remember").onchange = e => { store.set("ps_remember", e.target.checked ? "1" : null); store.set("ps_key", e.target.checked ? $("#key").value.trim() : null); };
+$("#remember").onchange = e => {
+  const on = e.target.checked;
+  store.set("ps_remember", on ? "1" : null);
+  store.set("ps_key", on ? $("#key").value.trim() : null);
+  store.set("ps_prov", on ? ($("#prov").value || null) : null);
+  store.set("ps_base", on ? ($("#base").value.trim() || null) : null);
+};
 $("#prov").onchange = e => {
   const p = E.PROVIDERS[e.target.value];
   $("#base").value = p ? p.base : "";
+  syncQuickProv();
+  persistEndpoint();
   if (e.target.value === "custom") { $("#base").focus(); return; }
   detectModels();
 };
-$("#base").addEventListener("change", () => detectModels());
+$("#base").addEventListener("change", () => { persistEndpoint(); detectModels(); });
+document.querySelectorAll("#quickProv [data-qp]").forEach(btn => {
+  btn.onclick = () => {
+    const qp = btn.dataset.qp;
+    $("#prov").value = qp;
+    $("#base").value = qp && E.PROVIDERS[qp] ? E.PROVIDERS[qp].base : "";
+    syncQuickProv();
+    persistEndpoint();
+    if ($("#key").value.trim().length >= 16) detectModels(true);
+    else {
+      status("", qp === "tongji" ? "已选同济 AGI · 请填 key" : "未填写");
+      $("#key").focus();
+    }
+  };
+});
 const client = (track = true) => chat.value ? new E.Client({ key: $("#key").value.trim(), base: $("#base").value.trim(), model: chat.value, embedModel: embed.value || null, onUsage: track ? showUsage : null }) : null;
 $("#testBtn").onclick = async () => {
   const out = $("#testOut");
@@ -412,7 +448,15 @@ $("#testBtn").onclick = async () => {
   try { const r = await client(false).chatText("只回复两个字：可用", 0); out.textContent = `✓ 可用（模型回复：${r.trim().slice(0, 30)}）`; out.style.color = "var(--ok)"; }
   catch (e) { out.textContent = `✗ ${e.message}`; out.style.color = "var(--dup)"; }
 };
-if (store.get("ps_remember")) { $("#remember").checked = true; const k = store.get("ps_key"); if (k) { $("#key").value = k; setTimeout(() => detectModels(false), 300); } }
+if (store.get("ps_remember")) {
+  $("#remember").checked = true;
+  const sp = store.get("ps_prov"), sb = store.get("ps_base");
+  if (sp && (E.PROVIDERS[sp] || sp === "custom")) $("#prov").value = sp;
+  if (sb) $("#base").value = sb;
+  syncQuickProv();
+  const k = store.get("ps_key");
+  if (k) { $("#key").value = k; setTimeout(() => detectModels(false), 300); }
+}
 chat.disable(); embed.disable(); syncOpts();
 
 /* ---------------- 运行 ---------------- */

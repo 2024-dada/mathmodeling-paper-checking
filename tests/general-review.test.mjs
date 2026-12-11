@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { makeDocument } from "../site/engine.js";
+import { makeDocument, PROVIDERS, candidatesForKey, providerForBase, Client, net } from "../site/engine.js";
 import {
   GENERAL_PROMPT_MODES,
   preparePaperExcerpt,
@@ -154,4 +154,50 @@ test("disabled dimension returns null issues and recalculates weighted overall s
 
   const msg = buildGeneralReviewMessages(doc, { logic: true, knowledge: true, structure: false });
   assert.ok(!msg.messages[1].content.includes("启用检查模块】logic_issues（论证与推导逻辑问题）、knowledge_issues（基于你自身学科知识库的专业问题）、structure_issues"));
+});
+
+test("Tongji AGI provider recognition and SSE streaming progress work without json_object lockup", async () => {
+  assert.equal(PROVIDERS.tongji.base, "https://agi.tongji.edu.cn/v1");
+  assert.equal(PROVIDERS.tongji.name, "同济大学 AGI");
+  assert.equal(providerForBase("https://agi.tongji.edu.cn/v1"), "tongji");
+  assert.ok(candidatesForKey("sk-tongji-1234567890").includes("tongji"));
+
+  const origFetch = net.fetch;
+  let sentBody = null;
+  const phases = [];
+  try {
+    net.fetch = async (url, init) => {
+      assert.equal(url, "https://agi.tongji.edu.cn/v1/chat/completions");
+      sentBody = JSON.parse(init.body);
+      const sse = [
+        'data: {"choices":[{"delta":{"reasoning_content":"先核查回归内生性…"}}]}\n\n',
+        'data: {"choices":[{"delta":{"content":"{\\"detected_field\\":\\"经济学\\",\\"overall_assessment\\":\\"已完成\\",\\"scores\\":{\\"logic\\":81,\\"knowledge\\":79,\\"structure\\":84},"}}]}\n\n',
+        'data: {"choices":[{"delta":{"content":"\\"logic_issues\\":[],\\"knowledge_issues\\":[],\\"structure_issues\\":[],\\"strengths\\":[]}"}}],"usage":{"prompt_tokens":120,"completion_tokens":45}}\n\n',
+        "data: [DONE]\n\n",
+      ];
+      const enc = new TextEncoder();
+      const stream = new ReadableStream({
+        start(controller) {
+          for (const part of sse) controller.enqueue(enc.encode(part));
+          controller.close();
+        },
+      });
+      return new Response(stream, { status: 200, headers: { "Content-Type": "text/event-stream" } });
+    };
+
+    const cli = new Client({ key: "sk-tongji-demo", base: PROVIDERS.tongji.base, model: "deepseek-r1" });
+    const doc = { ...makeDocument(SAMPLE_PAPER, "tongji_test", false, false), sourceText: SAMPLE_PAPER };
+    const rev = await reviewGeneralPaper(doc, cli, {
+      onProgress: p => phases.push(p.phase),
+    });
+
+    assert.equal(sentBody.stream, true);
+    assert.equal(sentBody.response_format, undefined);
+    assert.ok(phases.includes("thinking") && phases.includes("content"));
+    assert.equal(rev.detectedField, "经济学");
+    assert.equal(cli.usage.input, 120);
+    assert.equal(cli.usage.output, 45);
+  } finally {
+    net.fetch = origFetch;
+  }
 });

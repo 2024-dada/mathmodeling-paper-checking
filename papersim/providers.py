@@ -12,6 +12,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 PROVIDERS = {
     "deepseek":    {"name": "DeepSeek",      "base": "https://api.deepseek.com/v1",
                     "prefer": ["deepseek-chat", "deepseek-reasoner"]},
+    "tongji":      {"name": "同济大学 AGI",   "base": "https://agi.tongji.edu.cn/v1",
+                    "prefer": ["deepseek-v3", "deepseek-chat", "deepseek-r1", "deepseek-reasoner", "qwen"]},
     "openai":      {"name": "OpenAI",        "base": "https://api.openai.com/v1",
                     "prefer": ["gpt-4.1-mini", "gpt-4o-mini", "gpt-4.1", "gpt-4o"],
                     "embed": ["text-embedding-3-small", "text-embedding-3-large"]},
@@ -52,7 +54,7 @@ def candidates_for_key(key: str):
     if k.startswith("sk-proj-") or k.startswith("sk-svcacct-"):
         return ["openai"]
     if k.startswith("sk-"):
-        return ["deepseek", "openai", "moonshot", "siliconflow", "qwen"]
+        return ["deepseek", "openai", "moonshot", "siliconflow", "qwen", "tongji"]
     return list(PROVIDERS)
 
 

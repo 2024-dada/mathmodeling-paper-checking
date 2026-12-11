@@ -99,7 +99,8 @@ def test_key_prefix(key, expect):
 
 def test_plain_sk_probes_several():
     c = providers.candidates_for_key("sk-abcdef")
-    assert "deepseek" in c and "openai" in c and len(c) >= 3
+    assert "deepseek" in c and "openai" in c and "tongji" in c and len(c) >= 4
+    assert providers.provider_for_base("https://agi.tongji.edu.cn/v1") == "tongji"
 
 
 def test_detect_with_base(mock_api):

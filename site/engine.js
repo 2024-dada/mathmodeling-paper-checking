@@ -510,6 +510,7 @@ export function useLocalProxy(endpoint = "/api/proxy") {
 }
 export const PROVIDERS = {
   deepseek: { name: "DeepSeek", base: "https://api.deepseek.com/v1", prefer: ["deepseek-chat", "deepseek-reasoner"] },
+  tongji: { name: "同济大学 AGI", base: "https://agi.tongji.edu.cn/v1", prefer: ["deepseek-v3", "deepseek-chat", "deepseek-r1", "deepseek-reasoner", "qwen"] },
   openai: { name: "OpenAI", base: "https://api.openai.com/v1", prefer: ["gpt-4.1-mini", "gpt-4o-mini", "gpt-4.1", "gpt-4o"], embed: ["text-embedding-3-small", "text-embedding-3-large"] },
   qwen: { name: "通义千问", base: "https://dashscope.aliyuncs.com/compatible-mode/v1", prefer: ["qwen-plus", "qwen-max", "qwen-turbo"], embed: ["text-embedding-v3"] },
   moonshot: { name: "Kimi (Moonshot)", base: "https://api.moonshot.cn/v1", prefer: ["kimi-k2", "moonshot-v1-32k", "moonshot-v1-8k"] },
@@ -531,7 +532,7 @@ export function candidatesForKey(key) {
   if (/^[0-9a-f]{32}\.[A-Za-z0-9]+$/.test(k)) return ["zhipu"];
   if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(k)) return ["volcengine"];
   if (k.startsWith("sk-proj-") || k.startsWith("sk-svcacct-")) return ["openai"];
-  if (k.startsWith("sk-")) return ["deepseek", "openai", "moonshot", "siliconflow", "qwen"];
+  if (k.startsWith("sk-")) return ["deepseek", "openai", "moonshot", "siliconflow", "qwen", "tongji"];
   return Object.keys(PROVIDERS);
 }
 
@@ -644,11 +645,14 @@ export class Client {
     }
     this.onUsage && this.onUsage({ ...this.usage });
   }
-  async post(path, body, retries = 3) {
+  async post(path, body, retries = 3, signal = null) {
     for (let k = 0; ; k++) {
       let r;
-      try { r = await net.fetch(this.base + path, { method: "POST", headers: authHeaders(this.base, this.key), body: JSON.stringify(body) }); }
-      catch (e) { throw new Error(errText(e)); }
+      try { r = await net.fetch(this.base + path, { method: "POST", headers: authHeaders(this.base, this.key), body: JSON.stringify(body), ...(signal ? { signal } : {}) }); }
+      catch (e) {
+        if (signal?.aborted) { const err = new Error("已取消本次检查"); err.userCancelled = true; throw err; }
+        throw new Error(errText(e));
+      }
       if (r.ok) return r.json();
       if ([429, 500, 502, 503].includes(r.status) && k < retries - 1) { await new Promise(s => setTimeout(s, 3000 * 2 ** k)); continue; }
       const t = await r.text();
@@ -660,28 +664,154 @@ export class Client {
     this.track(out, "chat");
     return out.choices[0].message.content;
   }
-  async chatJSON(prompt) {
-    return this.chatMessagesJSON([{ role: "system", content: "只输出合法 JSON。" }, { role: "user", content: prompt }]);
+  async chatJSON(prompt, opts = {}) {
+    return this.chatMessagesJSON([{ role: "system", content: "只输出合法 JSON。" }, { role: "user", content: prompt }], opts);
   }
-  async chatMessagesJSON(messages) {
-    const body = { model: this.model, temperature: 0, messages, response_format: { type: "json_object" } };
+  async chatMessagesJSON(messages, opts = {}) {
+    const isReasoning = /(reasoner|\br1\b|\bqwq\b|thinking|\bo1\b|\bo3\b|\bo4\b)/i.test(this.model || "");
+    const isKnownCloud = Object.entries(PROVIDERS).some(([k, p]) => {
+      if (k === "tongji") return false;
+      try { return this.base.includes(new URL(p.base).host); } catch { return false; }
+    });
+    const useJsonFormat = !isReasoning && isKnownCloud && !opts.avoidJsonFormat;
+    const temp = isReasoning ? 0.6 : 0;
+    const baseBody = { model: this.model, temperature: temp, messages };
+    if (useJsonFormat) baseBody.response_format = { type: "json_object" };
+
     const ask = async b => {
+      if (opts.stream && !net.proxied) {
+        try { return await this.streamChat(b, opts); }
+        catch (e) {
+          if (e.name === "AbortError" || e.userCancelled) throw e;
+          if (b.response_format && [400, 422, 500, 501].includes(e.status)) {
+            delete b.response_format;
+            return await this.streamChat(b, opts);
+          }
+          // 若网关不支持 SSE 流式，回退到普通请求
+          if ([400, 404, 405, 422, 501].includes(e.status)) {
+            const copy = { ...b };
+            delete copy.stream;
+            const out = await this.post("/chat/completions", copy, 2, opts.signal);
+            this.track(out, "chat");
+            return out.choices?.[0]?.message?.content ?? "";
+          }
+          throw e;
+        }
+      }
       let out;
-      try { out = await this.post("/chat/completions", b); }
+      try { out = await this.post("/chat/completions", b, 3, opts.signal); }
       catch (e) {
-        // 部分服务商不支持 json 模式，去掉后重试
-        if (b.response_format && e.status === 400) { delete b.response_format; out = await this.post("/chat/completions", b); }
-        else throw e;
+        // 部分服务商或自建网关不支持 json_object 模式（可能返回 400/422/500），去掉后重试
+        if (b.response_format && [400, 422, 500, 501].includes(e.status)) {
+          delete b.response_format;
+          out = await this.post("/chat/completions", b, 2, opts.signal);
+        } else throw e;
       }
       this.track(out, "chat");
       return out.choices?.[0]?.message?.content ?? "";
     };
-    let txt = await ask(body);
+
+    let txt = await ask({ ...baseBody });
     try { return parseJSONLoose(txt); }
     catch (e) {
-      // 模型多写了说明文字或格式残缺：要求它只重发 JSON，最多一次
-      txt = await ask({ ...body, messages: [...messages, { role: "assistant", content: txt }, { role: "user", content: "上一条回复不是合法 JSON。请只输出同样内容的 JSON 对象，不要任何其他文字。" }] });
+      if (opts.signal?.aborted) throw e;
+      const fixBody = { ...baseBody, messages: [...messages, { role: "assistant", content: txt.slice(-12000) }, { role: "user", content: "上一条回复不是合法 JSON。请只输出同样内容的 JSON 对象，不要任何其他文字。" }] };
+      txt = await ask(fixBody);
       return parseJSONLoose(txt);
+    }
+  }
+  async streamChat(body, opts = {}) {
+    const firstTimeout = opts.firstByteTimeoutMs ?? 120000;
+    const idleTimeout = opts.idleTimeoutMs ?? 75000;
+    const ctrl = new AbortController();
+    let reason = "";
+    const onExternalAbort = () => { reason = "cancelled"; ctrl.abort(); };
+    if (opts.signal) {
+      if (opts.signal.aborted) onExternalAbort();
+      else opts.signal.addEventListener("abort", onExternalAbort, { once: true });
+    }
+    let timer = setTimeout(() => { reason = "first_timeout"; ctrl.abort(); }, firstTimeout);
+    const bumpIdle = () => { clearTimeout(timer); timer = setTimeout(() => { reason = "idle_timeout"; ctrl.abort(); }, idleTimeout); };
+
+    try {
+      let r;
+      try {
+        r = await net.fetch(this.base + "/chat/completions", {
+          method: "POST",
+          headers: authHeaders(this.base, this.key),
+          body: JSON.stringify({ ...body, stream: true }),
+          signal: ctrl.signal,
+        });
+      } catch (e) {
+        if (reason === "cancelled") { const err = new Error("已取消本次检查"); err.userCancelled = true; throw err; }
+        if (reason === "first_timeout") throw new Error("等待模型网关首字响应超过 120 秒：请检查学校/自建网关是否在线、校园网/VPN 连接，或换一个负载更轻的模型");
+        if (reason === "idle_timeout") throw new Error("模型生成中途超过 75 秒无后续输出，连接已中断，请重试");
+        throw new Error(errText(e));
+      }
+      if (!r.ok) {
+        const t = await r.text().catch(() => "");
+        const e = new Error(`API 错误 ${r.status}: ${t.slice(0, 300)}`);
+        e.status = r.status;
+        e.body = t;
+        throw e;
+      }
+      bumpIdle();
+      const ctype = (r.headers?.get?.("content-type") || "").toLowerCase();
+      if (!r.body || ctype.includes("application/json")) {
+        const out = await r.json();
+        this.track(out, "chat");
+        const content = out.choices?.[0]?.message?.content ?? "";
+        opts.onProgress?.({ phase: "content", reasoningChars: 0, contentChars: content.length });
+        return content;
+      }
+
+      const reader = r.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = "", content = "", reasoning = "", lastUsage = null;
+      const consumeLine = line => {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith("data:")) return;
+        const payload = trimmed.slice(5).trim();
+        if (!payload || payload === "[DONE]") return;
+        let chunk;
+        try { chunk = JSON.parse(payload); } catch { return; }
+        if (chunk.usage) lastUsage = chunk.usage;
+        const delta = chunk.choices?.[0]?.delta || chunk.choices?.[0]?.message || {};
+        if (typeof delta.reasoning_content === "string") reasoning += delta.reasoning_content;
+        if (typeof delta.content === "string") content += delta.content;
+        const inInlineThink = content.includes("<think>") && !content.includes("</think>");
+        opts.onProgress?.({
+          phase: (content.length > 0 && !inInlineThink) ? "content" : "thinking",
+          reasoningChars: reasoning.length + (inInlineThink ? content.length : 0),
+          contentChars: inInlineThink ? 0 : content.length,
+        });
+      };
+
+      while (true) {
+        let step;
+        try { step = await reader.read(); }
+        catch (e) {
+          if (reason === "cancelled") { const err = new Error("已取消本次检查"); err.userCancelled = true; throw err; }
+          if (reason === "idle_timeout") throw new Error("模型流式输出中途超过 75 秒无响应，网关连接中断，请重试");
+          throw new Error(errText(e));
+        }
+        if (step.done) break;
+        bumpIdle();
+        buf += decoder.decode(step.value, { stream: true });
+        let nl;
+        while ((nl = buf.indexOf("\n")) >= 0) {
+          const line = buf.slice(0, nl);
+          buf = buf.slice(nl + 1);
+          consumeLine(line);
+        }
+      }
+      buf += decoder.decode();
+      if (buf.trim()) buf.split("\n").forEach(consumeLine);
+      this.track(lastUsage ? { usage: lastUsage } : {}, "chat");
+      return content;
+    } finally {
+      clearTimeout(timer);
+      if (opts.signal) opts.signal.removeEventListener("abort", onExternalAbort);
     }
   }
   async embed(texts, batch = 64) {
@@ -722,7 +852,7 @@ export async function reviewPaper(doc, client, { logic = false, hallucination = 
 logic：前提与结论脱节、因果跳跃、公式或单位不一致、约束遗漏、论证自相矛盾。
 hallucination：无出处数据、引文与正文不符、缺乏证据的事实断言等待核实风险。你没有联网查证能力，不得声称已证实任何数据、文献或事实为真或为假，不得编造外部来源。
 只返回 JSON，结构为 {"logic":[],"hallucination":[]}。每条必须包含 quote（从论文逐字摘录的连续原文）、issue（具体疑点，区分推断与确定事实）、suggestion（可执行的核查或修改建议）、severity（high/medium/low）。没有可定位问题则返回空数组。不要输出 AI 生成率或作者模型身份推断。
-论文：\n${doc.text}`);
+论文：\n${doc.text}`, { stream: true });
   if (!result || typeof result !== "object" || Array.isArray(result)) throw new Error("专项检查返回格式无效，请重试");
   const out = { logic: null, hallucination: null, rejected: 0 };
   for (const kind of kinds) {

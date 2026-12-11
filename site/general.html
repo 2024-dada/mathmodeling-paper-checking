@@ -130,7 +130,7 @@ textarea.prompt{width:100%;height:360px;font:12.5px/1.6 var(--mono);border:1px s
 .chat-textarea:focus{outline:2px solid var(--cyan);outline-offset:1px}
 </style>
 <link rel="stylesheet" href="studio.css?v=score13">
-<link rel="stylesheet" href="appearance.css?v=score14">
+<link rel="stylesheet" href="appearance.css?v=general2">
 <link rel="stylesheet" href="noir.css?v=score13">
 <link rel="stylesheet" href="scene.css?v=score13">
 <script src="appearance.js?v=score13"></script>
@@ -271,7 +271,12 @@ textarea.prompt{width:100%;height:360px;font:12.5px/1.6 var(--mono);border:1px s
             <span class="status" id="st"><span class="dot"></span><span id="stT">未填写</span></span>
           </div>
           <div class="errbox" id="err"></div>
-          <label class="check" style="margin-top:12px"><input type="checkbox" id="remember"><span>记住 key<small>只保存在这台电脑的浏览器里，主站与附站通用</small></span></label>
+          <div class="quick-prov" id="quickProv" aria-label="服务商快捷切换">
+            <span>快捷通道：</span>
+            <button type="button" class="qp-pill on" data-qp="">自动识别</button>
+            <button type="button" class="qp-pill" data-qp="tongji" title="同济大学 AGI 平台（https://agi.tongji.edu.cn/v1）">同济大学 AGI</button>
+          </div>
+          <label class="check" style="margin-top:12px"><input type="checkbox" id="remember"><span>记住 key 与服务商<small>只保存在这台电脑的浏览器里，主站与附站通用</small></span></label>
           <details class="adv" id="adv">
             <summary>服务商、地址与单价</summary>
             <label class="f">服务商</label>
@@ -304,10 +309,10 @@ textarea.prompt{width:100%;height:360px;font:12.5px/1.6 var(--mono);border:1px s
   </div>
 
   <section id="runProgress" class="run-progress" hidden aria-label="检查进度">
-    <div class="progress-heading"><strong id="progressState">审阅中，请等待</strong><span id="progressPercent">0%</span></div>
+    <div class="progress-heading"><strong id="progressState">审阅中，请等待</strong><div class="progress-actions"><span id="progressPercent">0%</span><button type="button" class="btn sm ghost" id="cancelRun" hidden>取消</button></div></div>
     <div id="progressTrack" class="progress-track" role="progressbar" aria-label="检查阶段进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="progressFill"></div></div>
     <div id="progressDetail" role="status" aria-live="polite">正在准备检查…</div>
-    <small>大模型深度阅读全文并对照学科知识库通常需要 20～90 秒，请耐心等待。</small>
+    <small>已启用流式保活输出：若模型思考较慢，上方会实时显示已等待秒数与已生成字数，无需担心假死。</small>
   </section>
 
   <section id="results" aria-label="一般论文审阅结果">
@@ -451,8 +456,8 @@ textarea.prompt{width:100%;height:360px;font:12.5px/1.6 var(--mono);border:1px s
 </dialog>
 
 <script type="module" src="scene.js?v=score13"></script>
-<script type="module" src="general-app.js?v=general1"></script>
-<script type="module" src="chat.js?v=general1"></script>
+<script type="module" src="general-app.js?v=general2"></script>
+<script type="module" src="chat.js?v=general2"></script>
 
 <script>
 function initKaTeX() {

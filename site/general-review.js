@@ -54,7 +54,7 @@ function clampScore(v, fallback = null) {
 }
 
 // 超长论文分段保留首部（摘要/引言/前段方法）、中部核心章节与尾部（实验结果/讨论/结论/参考文献），避免超出模型上下文窗口
-export function preparePaperExcerpt(text, maxChars = 46000) {
+export function preparePaperExcerpt(text, maxChars = 28000) {
   const src = String(text ?? "").trim();
   if (src.length <= maxChars) {
     return { text: src, truncated: false, totalChars: src.length, keptChars: src.length };
@@ -85,7 +85,7 @@ export function buildGeneralReviewMessages(doc, opt = {}) {
     checkStructure && "structure_issues（学术结构与表达规范问题）",
   ].filter(Boolean);
 
-  const excerpt = preparePaperExcerpt(doc.sourceText || doc.text || "", opt.maxChars || 46000);
+  const excerpt = preparePaperExcerpt(doc.sourceText || doc.text || "", opt.maxChars || 28000);
 
   const system = [
     "你是一名严谨的跨学科学术论文同行评审专家。请深入阅读用户提交的论文文本，结合严密的逻辑分析与你自身储备的对应学科专业知识库，进行系统审阅并只输出合法 JSON。",
@@ -250,7 +250,11 @@ export function normalizeReviewResult(raw, doc, opt = {}, locateFn = locateQuote
 export async function reviewGeneralPaper(doc, client, opt = {}, locateFn = locateQuote) {
   if (!client) throw new Error("一般论文检查需要填写 API Key 并选择对话模型");
   const { messages, excerpt } = buildGeneralReviewMessages(doc, opt);
-  const raw = await client.chatMessagesJSON(messages);
+  const raw = await client.chatMessagesJSON(messages, {
+    stream: opt.stream !== false,
+    signal: opt.signal || null,
+    onProgress: opt.onProgress || null,
+  });
   const normalized = normalizeReviewResult(raw, doc, opt, locateFn);
   return { ...normalized, excerpt };
 }

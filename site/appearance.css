@@ -85,6 +85,11 @@ input:focus,select:focus,textarea:focus{border-color:var(--cyan)!important;outli
 .status{border-radius:7px}
 .status.ok{color:var(--mint);border-color:var(--line2)}
 .status .dot{box-shadow:none;border-radius:50%}
+.quick-prov{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:9px;font-size:12px;color:var(--ink3)}
+.qp-pill{padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:var(--field);color:var(--ink2);font:inherit;font-size:12px;cursor:pointer;transition:all .15s}
+.qp-pill:hover{border-color:var(--cyan);color:var(--ink)}
+.qp-pill.on{background:var(--accent-soft);border-color:var(--cyan);color:var(--cyan);font-weight:650}
+.progress-actions{display:flex;align-items:center;gap:10px}
 
 .gauge button{background:var(--panel2);border-color:var(--line);border-radius:5px 5px 0 0}
 .gauge button.lit{box-shadow:none}
