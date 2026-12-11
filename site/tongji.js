@@ -185,6 +185,10 @@ export function mountTongjiPerkCard({ getActive, onToggleTheme } = {}) {
   themeBtn?.addEventListener("click", () => {
     const onTjTheme = document.documentElement.dataset.theme === "tongji";
     const next = onTjTheme ? "harbor" : "tongji";
+    try {
+      if (onTjTheme) localStorage.setItem("ps_tj_theme_off", "1");
+      else localStorage.removeItem("ps_tj_theme_off");
+    } catch {}
     window.dispatchEvent(new CustomEvent("papersim:set-theme", { detail: { theme: next } }));
     if (next === "tongji") burstTongjiSakura();
     if (onToggleTheme) onToggleTheme(next);
@@ -200,6 +204,11 @@ export function mountTongjiPerkCard({ getActive, onToggleTheme } = {}) {
       box.classList.remove("tj-enter");
       void box.offsetWidth;
       box.classList.add("tj-enter");
+      let optedOut = false;
+      try { optedOut = localStorage.getItem("ps_tj_theme_off") === "1"; } catch {}
+      if (!optedOut && document.documentElement.dataset.theme !== "tongji") {
+        window.dispatchEvent(new CustomEvent("papersim:set-theme", { detail: { theme: "tongji" } }));
+      }
     }
     wasActive = active;
     updateThemeBtn();

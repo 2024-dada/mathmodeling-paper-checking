@@ -15,7 +15,7 @@ import {
   getTongjiPerkPrefs,
   mountTongjiPerkCard,
   burstTongjiSakura,
-} from "./tongji.js?v=tongji1";
+} from "./tongji.js?v=tongji2";
 
 const $ = s => document.querySelector(s);
 const scrollMode = () => document.documentElement.dataset.motion === "reduce" || matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";

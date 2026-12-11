@@ -6,7 +6,7 @@ import {
   compactPaperForCampus,
   mountTongjiPerkCard,
   burstTongjiSakura,
-} from "./tongji.js?v=tongji1";
+} from "./tongji.js?v=tongji2";
 import { pdfToText } from "./pdftext.js?v=score13";
 import { reportPdf } from "./reportpdf.js";
 import { docxToText } from "./docxtext.js";

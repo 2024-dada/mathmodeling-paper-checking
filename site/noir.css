@@ -14,6 +14,11 @@
   --edge:inset 0 1px 0 rgba(255,200,245,.1),inset 0 0 0 1px rgba(45,226,230,.05);
   --glow:0 0 22px rgba(45,226,230,.36);
 }
+:root[data-theme=tongji]{
+  --glass:linear-gradient(180deg,rgba(255,176,214,.085),rgba(127,216,255,.02) 44%,rgba(255,255,255,0));
+  --edge:inset 0 1px 0 rgba(255,214,235,.14),inset 0 0 0 1px rgba(255,158,199,.06);
+  --glow:0 0 22px rgba(255,158,199,.42);
+}
 :root[data-theme=obsidian]{
   --glass:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,0) 40%);
   --edge:inset 0 1px 0 rgba(255,255,255,.06);
@@ -22,6 +27,7 @@
 
 [data-theme=harbor] .cityscape{opacity:var(--scenery-strength)!important;filter:brightness(.66) saturate(1.18) contrast(1.05)!important;background-position:62% center!important}
 [data-theme=cyber] .cityscape{opacity:var(--scenery-strength)!important;filter:brightness(.62) saturate(1.28) contrast(1.08)!important}
+[data-theme=tongji] .cityscape{opacity:calc(.26 + var(--scenery-strength) * .74)!important;filter:brightness(.86) saturate(1.16) contrast(1.04)!important;background-position:center right!important}
 [data-theme=obsidian] .cityscape{opacity:0!important}
 
 [data-theme=harbor] .veil{opacity:1;background:
@@ -33,22 +39,27 @@
   radial-gradient(115% 85% at 80% 20%,rgba(255,79,163,.18),transparent 55%),
   radial-gradient(95% 75% at 15% 95%,rgba(45,226,230,.12),transparent 60%),
   linear-gradient(90deg,rgba(11,8,28,.88) 0%,rgba(11,8,28,.58) 45%,rgba(11,8,28,.26) 100%)!important}
+[data-theme=tongji] .veil{opacity:1;background:
+  radial-gradient(95% 80% at 82% 24%,rgba(255,166,208,.18),transparent 58%),
+  radial-gradient(85% 70% at 18% 92%,rgba(127,216,255,.10),transparent 60%),
+  linear-gradient(90deg,rgba(7,17,34,.82) 0%,rgba(7,17,34,.44) 44%,rgba(7,17,34,.08) 100%)!important}
 [data-theme=obsidian] .veil{opacity:1;background:radial-gradient(90% 70% at 50% 0%,rgba(124,196,255,.06),transparent 65%)!important}
 
 /* 原画挡位专属细腻胶片颗粒与高光边 */
 :root[data-quality=ultra][data-theme=harbor] .veil::after,
+:root[data-quality=ultra][data-theme=tongji] .veil::after,
 :root[data-quality=ultra][data-theme=cyber] .veil::after{
   content:"";position:fixed;inset:0;pointer-events:none;opacity:.055;mix-blend-mode:overlay;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")
 }
 
-:is([data-theme=harbor],[data-theme=cyber],[data-theme=obsidian]):not([data-glass=solid]) :is(.card,header,.run-progress,.pdf-download,.workspace-nav){
+:is([data-theme=harbor],[data-theme=tongji],[data-theme=cyber],[data-theme=obsidian]):not([data-glass=solid]) :is(.card,header,.run-progress,.pdf-download,.workspace-nav){
   background:var(--glass),var(--panel)!important;
   box-shadow:var(--edge),var(--shadow)!important;
 }
 
-:is([data-theme=harbor],[data-theme=cyber],[data-theme=obsidian]) .workspace-brand,
-:is([data-theme=harbor],[data-theme=cyber],[data-theme=obsidian]) header .logo{
+:is([data-theme=harbor],[data-theme=tongji],[data-theme=cyber],[data-theme=obsidian]) .workspace-brand,
+:is([data-theme=harbor],[data-theme=tongji],[data-theme=cyber],[data-theme=obsidian]) header .logo{
   background:linear-gradient(100deg,#fff 25%,var(--cyan) 115%);
   -webkit-background-clip:text;background-clip:text;color:transparent!important;
 }
@@ -56,26 +67,30 @@
   background:linear-gradient(100deg,#fff 15%,var(--cyan) 65%,var(--magenta) 115%);
   -webkit-background-clip:text;background-clip:text;color:transparent!important;
 }
+[data-theme=tongji] .workspace-brand,[data-theme=tongji] header .logo{
+  background:linear-gradient(100deg,#fff 18%,#ffd4e7 68%,#7fd8ff 120%);
+  -webkit-background-clip:text;background-clip:text;color:transparent!important;
+}
 
-:is([data-theme=harbor],[data-theme=cyber],[data-theme=obsidian]) .workspace-nav nav a{position:relative}
-:is([data-theme=harbor],[data-theme=cyber],[data-theme=obsidian]) .workspace-nav nav a[aria-current]{
+:is([data-theme=harbor],[data-theme=tongji],[data-theme=cyber],[data-theme=obsidian]) .workspace-nav nav a{position:relative}
+:is([data-theme=harbor],[data-theme=tongji],[data-theme=cyber],[data-theme=obsidian]) .workspace-nav nav a[aria-current]{
   background:linear-gradient(90deg,color-mix(in srgb,var(--cyan) 16%,transparent),transparent)!important;
   color:#fff!important;
 }
-:is([data-theme=harbor],[data-theme=cyber],[data-theme=obsidian]) .workspace-nav nav a[aria-current]::before{
+:is([data-theme=harbor],[data-theme=tongji],[data-theme=cyber],[data-theme=obsidian]) .workspace-nav nav a[aria-current]::before{
   content:"";position:absolute;left:0;top:9px;bottom:9px;width:2.5px;border-radius:2px;background:var(--cyan);box-shadow:var(--glow);
 }
 
-:is([data-theme=harbor],[data-theme=cyber],[data-theme=obsidian]) .hero h2{
+:is([data-theme=harbor],[data-theme=tongji],[data-theme=cyber],[data-theme=obsidian]) .hero h2{
   background:linear-gradient(180deg,#ffffff 0%,#dbe8ff 100%);
   -webkit-background-clip:text;background-clip:text;color:transparent;
 }
-:is([data-theme=harbor],[data-theme=cyber],[data-theme=obsidian]) .hero h2 em{
-  background:linear-gradient(100deg,#a5f3fc 0%,var(--cyan) 50%,var(--magenta) 130%);
+:is([data-theme=harbor],[data-theme=tongji],[data-theme=cyber],[data-theme=obsidian]) .hero h2 em{
+  background:linear-gradient(100deg,#ffd8ea 0%,var(--cyan) 55%,var(--violet) 130%);
   -webkit-background-clip:text;background-clip:text;color:transparent;
 }
 
-:is([data-theme=harbor],[data-theme=cyber],[data-theme=obsidian]) .btn.primary:not(:disabled){
+:is([data-theme=harbor],[data-theme=tongji],[data-theme=cyber],[data-theme=obsidian]) .btn.primary:not(:disabled){
   background:linear-gradient(135deg,color-mix(in srgb,var(--cyan) 72%,#fff) 0%,var(--cyan) 55%,color-mix(in srgb,var(--cyan) 80%,#0284c7) 100%)!important;
   color:var(--button-ink)!important;border:0!important;
   box-shadow:0 0 0 1px rgba(255,255,255,.28) inset,0 10px 26px -10px color-mix(in srgb,var(--cyan) 65%,transparent)!important;

@@ -36,19 +36,15 @@ if (host) {
       secondaryGlow: "cyan",
     },
     tongji: {
-      img: { w: 1672, h: 941 },
-      pipe: [[0.25, 0.537], [0.34, 0.533], [0.42, 0.528], [0.55, 0.512], [0.62, 0.497], [0.68, 0.48], [0.74, 0.462], [0.79, 0.445], [0.855, 0.418]],
-      strips: [
-        [[0.705, 0.02], [0.713, 0.19], [0.732, 0.265], [0.745, 0.42]],
-        [[0.528, 0.29], [0.532, 0.52]],
-        [[0.774, 0.21], [0.779, 0.42]],
-      ],
-      rail: [[0.0, 0.888], [0.14, 0.845], [0.29, 0.803], [0.43, 0.765], [0.56, 0.731], [0.7, 0.692], [0.82, 0.648]],
-      windows: [[0.6, 0.2, 0.79, 0.56], [0.875, 0.22, 1.0, 0.66], [0.53, 0.38, 0.6, 0.55]],
+      img: { w: 1600, h: 900 },
+      pipe: [],
+      strips: [],
+      rail: [],
+      windows: [[0.38, 0.08, 0.98, 0.56], [0.18, 0.45, 0.92, 0.86]],
       coreStroke: "#ffe8f3",
       rainStroke: "#ffd6ea",
       primaryGlow: "sakura",
-      secondaryGlow: "cyan",
+      secondaryGlow: "warm",
       sakuraPetals: true,
     },
   };
@@ -114,11 +110,13 @@ if (host) {
     const pct = (v, d) => v && v.endsWith("%") ? parseFloat(v) / 100 : v === "right" || v === "bottom" ? 1 : v === "left" || v === "top" ? 0 : d;
     const s = Math.max(W / spec.img.w, H / spec.img.h), w = spec.img.w * s, h = spec.img.h * s;
     map = { x: (W - w) * pct(pos[0], 0.5), y: (H - h) * pct(pos[1], 0.5), w, h, s };
-    const pipe = line(spec.pipe), rail = line(spec.rail), strips = spec.strips.map(line);
-    const pulseCount = q === "ultra" ? 5 : 3;
+    const pipe = spec.pipe.length ? line(spec.pipe) : null;
+    const rail = spec.rail.length ? line(spec.rail) : null;
+    const strips = spec.strips.map(line);
+    const pulseCount = pipe ? (q === "ultra" ? 5 : 3) : 0;
     pulses = Array.from({ length: pulseCount }, (_, i) => ({ l: pipe, s: pipe.len * (i / pulseCount), v: rnd(0.05, 0.08) * pipe.len, tail: rnd(0.14, 0.22) * pipe.len, a: rnd(0.8, 1) }));
     sweeps = strips.map(l => ({ l, s: rnd(-l.len, l.len), v: rnd(0.15, 0.25) * l.len, tail: l.len * 0.5 }));
-    railGlint = { l: rail, s: -1 };
+    railGlint = rail ? { l: rail, s: -1 } : null;
     twinkles = [];
     const twinklePerZone = q === "ultra" ? 30 : 18;
     for (const [x0, y0, x1, y1] of spec.windows) {
@@ -128,20 +126,31 @@ if (host) {
     }
     const dropDivisor = q === "ultra" ? 11500 : 17500;
     drops = spec.sakuraPetals ? [] : Array.from({ length: Math.min(180, Math.round(W * H / dropDivisor)) }, () => ({ x: rnd(0, W), y: rnd(0, H), l: rnd(10, 22), v: rnd(7, 12), a: rnd(0.04, 0.1) }));
-    const petalCount = spec.sakuraPetals ? (q === "ultra" ? 56 : 34) : 0;
-    petals = Array.from({ length: petalCount }, () => ({
-      x: rnd(0, W),
-      y: rnd(0, H),
-      sz: rnd(3.2, 6.8),
-      vy: rnd(22, 46),
-      vx: rnd(-18, -6),
-      swayAmp: rnd(12, 28),
-      swaySpd: rnd(0.8, 1.8),
-      ph: rnd(0, 6.28),
-      rot: rnd(0, 6.28),
-      vr: rnd(-1.4, 1.4),
-      a: rnd(0.32, 0.72),
-    }));
+    const petalCount = spec.sakuraPetals ? (q === "ultra" ? 88 : 54) : 0;
+    const PALETTE = ["#ffd9e8", "#ffb3d1", "#ffc6de", "#fff0f6", "#ff9ac4"];
+    petals = Array.from({ length: petalCount }, (_, idx) => {
+      // 三层景深：0 远景细瓣、1 中景主花瓣、2 近景柔焦大花瓣
+      const layer = idx % 9 === 0 ? 2 : idx % 3 === 0 ? 0 : 1;
+      const sz = layer === 2 ? rnd(8.5, 12.5) : layer === 1 ? rnd(5.0, 8.0) : rnd(2.8, 4.6);
+      const speedScale = layer === 2 ? 1.38 : layer === 1 ? 1.0 : 0.66;
+      return {
+        layer,
+        x: rnd(-40, W + 80),
+        y: rnd(-60, H),
+        sz,
+        vy: rnd(24, 48) * speedScale,
+        vx: rnd(-34, -12) * speedScale,
+        swayAmp: rnd(16, 36) * speedScale,
+        swaySpd: rnd(0.7, 1.6),
+        ph: rnd(0, 6.28),
+        rot: rnd(0, 6.28),
+        vr: rnd(-1.5, 1.5),
+        tilt: rnd(0, 6.28),
+        vt: rnd(1.4, 3.2),
+        color: PALETTE[idx % PALETTE.length],
+        a: layer === 2 ? rnd(0.28, 0.48) : layer === 1 ? rnd(0.55, 0.88) : rnd(0.32, 0.56),
+      };
+    });
   }
 
   function comet(c, glow, width) {
@@ -205,10 +214,10 @@ if (host) {
       w.a = 0.75;
       comet(w, GLOW[spec.secondaryGlow], 1.8 * sc);
     }
-    if (t > nextGlint && railGlint.s < 0) {
+    if (railGlint && t > nextGlint && railGlint.s < 0) {
       railGlint.s = 0; railGlint.tail = railGlint.l.len * 0.18; railGlint.v = railGlint.l.len * 0.4; railGlint.a = 0.85;
     }
-    if (railGlint.s >= 0) {
+    if (railGlint && railGlint.s >= 0) {
       railGlint.s += railGlint.v * dt;
       comet(railGlint, GLOW[spec.secondaryGlow], 2 * sc);
       if (railGlint.s - railGlint.tail > railGlint.l.len) { railGlint.s = -1; nextGlint = t + rnd(4000, 8000); }
@@ -225,21 +234,42 @@ if (host) {
 
     ctx.globalCompositeOperation = "source-over";
     if (petals.length) {
+      // 模拟樱花大道轻柔阵风起伏，让花瓣随春风成阵飘拂
+      const gust = (Math.sin(ts * 0.38) * 0.55 + Math.sin(ts * 0.91 + 1.3) * 0.45) * 22;
       for (const p of petals) {
-        p.y += p.vy * dt;
-        p.x += (p.vx + Math.sin(ts * p.swaySpd + p.ph) * p.swayAmp) * dt;
+        p.y += (p.vy + Math.cos(ts * p.swaySpd + p.ph) * 6) * dt;
+        p.x += (p.vx - gust * (p.layer === 2 ? 1.25 : 0.9) + Math.sin(ts * p.swaySpd + p.ph) * p.swayAmp) * dt;
         p.rot += p.vr * dt;
-        if (p.y > H + 16) { p.y = -14; p.x = rnd(-20, W + 60); }
-        if (p.x < -30) p.x = W + 20;
+        p.tilt += p.vt * dt;
+        if (p.y > H + 24) {
+          p.y = rnd(-36, -12);
+          p.x = rnd(W * 0.12, W + 110);
+        }
+        if (p.x < -50) {
+          p.x = W + rnd(10, 70);
+          p.y = rnd(-30, H * 0.72);
+        }
+        const flip = Math.max(0.22, Math.abs(Math.cos(p.tilt)));
+        const s = p.sz;
+        if (p.layer >= 1) {
+          const g = s * (p.layer === 2 ? 2.6 : 1.8);
+          ctx.globalAlpha = p.a * 0.26;
+          ctx.drawImage(GLOW.sakura, p.x - g, p.y - g, g * 2, g * 2);
+        }
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.rotate(p.rot);
+        ctx.scale(1, flip);
         ctx.globalAlpha = p.a;
-        ctx.fillStyle = "#ffb2d3";
+        ctx.fillStyle = p.color;
+        // 真实樱花瓣轮廓（顶端带浅 V 形缺刻，底部微尖）
         ctx.beginPath();
-        ctx.moveTo(0, -p.sz);
-        ctx.bezierCurveTo(p.sz * 0.85, -p.sz * 0.45, p.sz * 0.75, p.sz * 0.7, 0, p.sz);
-        ctx.bezierCurveTo(-p.sz * 0.75, p.sz * 0.7, -p.sz * 0.85, -p.sz * 0.45, 0, -p.sz);
+        ctx.moveTo(0, s);
+        ctx.bezierCurveTo(-s * 0.82, s * 0.45, -s * 0.92, -s * 0.55, -s * 0.24, -s);
+        ctx.lineTo(0, -s * 0.72);
+        ctx.lineTo(s * 0.24, -s);
+        ctx.bezierCurveTo(s * 0.92, -s * 0.55, s * 0.82, s * 0.45, 0, s);
+        ctx.closePath();
         ctx.fill();
         ctx.restore();
       }
