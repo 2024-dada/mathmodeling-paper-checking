@@ -1,9 +1,10 @@
 (() => {
   const root = document.documentElement;
   const key = "papersim-appearance-v3", prevKey = "papersim-appearance-v2", oldKey = "papersim-appearance-v1";
-  const THEMES = ["harbor", "cyber", "obsidian", "porcelain", "jade", "paper", "system"];
+  const THEMES = ["harbor", "tongji", "cyber", "obsidian", "porcelain", "jade", "paper", "system"];
   const THEME_META = {
     harbor: { label: "科研港夜色", color: "#060a13" },
+    tongji: { label: "同济樱花夜", color: "#071326" },
     cyber: { label: "霓虹雨夜", color: "#0b081c" },
     obsidian: { label: "曜石深空", color: "#0c1017" },
     porcelain: { label: "雾蓝灰", color: "#c8d5e4" },
@@ -216,6 +217,13 @@
       if (e.target === panel) panel.close();
     });
     panel.addEventListener("close", () => opener?.focus());
+    window.addEventListener("papersim:set-theme", e => {
+      const nextTheme = e.detail?.theme;
+      if (nextTheme && THEMES.includes(nextTheme)) {
+        config = normalize({ ...config, theme: nextTheme });
+        save(`已切换至「${THEME_META[nextTheme]?.label || nextTheme}」主题场景。`);
+      }
+    });
     window.addEventListener("storage", e => {
       if (e.key === key) {
         config = load();

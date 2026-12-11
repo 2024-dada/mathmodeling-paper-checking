@@ -1,13 +1,18 @@
 // 一般学术论文逻辑审阅、学科知识库诊断与专项修改提示词生成
 import { locateQuote } from "./engine.js";
+import { compactPaperForCampus, TONGJI_ACADEMIC_ADDON } from "./tongji.js";
 
 export const PAPER_TYPES = {
   general: {
     label: "通用学术论文（期刊 / 会议）",
     norm: "按同行评审期刊与学术会议论文标准审阅：关注研究问题与创新点清晰度、相关工作对比、方法或实证设计可复现性、证据链闭环及结论适用边界。",
   },
+  tongji_thesis: {
+    label: "同济大学学位 / 毕设论文（专享规范）",
+    norm: "按同济大学本硕博学位论文与盲审评价体系审阅：重点核查摘要与结论的工程/理论量化闭环、国内外文献综述批判性评述深度、实验/仿真/实证基准对照完整性、图表公式与 SI 国际单位制规范以及章节逻辑递进。",
+  },
   thesis: {
-    label: "学位 / 毕业论文（本硕博）",
+    label: "学位 / 毕业论文（本硕博通用）",
     norm: "按学位论文标准审阅：关注绪论文献脉络、章节递进关系、理论推导或系统实验工作量闭环、全篇核心概念与符号一致性，以及总结展望与正文的呼应。",
   },
   course: {
@@ -85,7 +90,9 @@ export function buildGeneralReviewMessages(doc, opt = {}) {
     checkStructure && "structure_issues（学术结构与表达规范问题）",
   ].filter(Boolean);
 
-  const excerpt = preparePaperExcerpt(doc.sourceText || doc.text || "", opt.maxChars || 28000);
+  const rawSource = doc.sourceText || doc.text || "";
+  const camp = opt.campusCompact ? compactPaperForCampus(rawSource) : { text: rawSource, savedChars: 0, savedTokensEst: 0, savedPct: 0 };
+  const excerpt = preparePaperExcerpt(camp.text, opt.maxChars || 28000);
 
   const system = [
     "你是一名严谨的跨学科学术论文同行评审专家。请深入阅读用户提交的论文文本，结合严密的逻辑分析与你自身储备的对应学科专业知识库，进行系统审阅并只输出合法 JSON。",
@@ -101,6 +108,7 @@ export function buildGeneralReviewMessages(doc, opt = {}) {
     `【论文类型】${paperType.label}（审阅标准：${paperType.norm}）`,
     `【学科领域提示】${disciplineHint || "未指定，请先根据全文准确识别所属一级/二级学科与具体研究方向"}`,
     `【本次启用检查模块】${activeDims.join("、")}`,
+    opt.tongjiNormBoost ? TONGJI_ACADEMIC_ADDON : "",
     excerpt.truncated ? `【篇幅说明】原文字数 ${excerpt.totalChars}，已按首-中-尾结构抽取核心文本 ${excerpt.keptChars} 字供审阅；对省略区段可能已包含的内容请保持审慎说明。` : "",
     "",
     "请严格按以下 JSON 结构返回（未启用的数组返回 []，对应未启用维度分数填 null）：",
@@ -159,6 +167,7 @@ export function buildGeneralReviewMessages(doc, opt = {}) {
       { role: "user", content: user },
     ],
     excerpt,
+    campusSaving: camp,
   };
 }
 
@@ -249,14 +258,15 @@ export function normalizeReviewResult(raw, doc, opt = {}, locateFn = locateQuote
 
 export async function reviewGeneralPaper(doc, client, opt = {}, locateFn = locateQuote) {
   if (!client) throw new Error("一般论文检查需要填写 API Key 并选择对话模型");
-  const { messages, excerpt } = buildGeneralReviewMessages(doc, opt);
+  const { messages, excerpt, campusSaving } = buildGeneralReviewMessages(doc, opt);
+  if (opt.onCampusSaving && campusSaving) opt.onCampusSaving(campusSaving);
   const raw = await client.chatMessagesJSON(messages, {
     stream: opt.stream !== false,
     signal: opt.signal || null,
     onProgress: opt.onProgress || null,
   });
   const normalized = normalizeReviewResult(raw, doc, opt, locateFn);
-  return { ...normalized, excerpt };
+  return { ...normalized, excerpt, campusSaving };
 }
 
 function formatIssueMarkdown(items, kind) {

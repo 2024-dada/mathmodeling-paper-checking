@@ -1,5 +1,5 @@
 // 一般论文检查附站前端交互：文件提取、API 调度、诊断渲染、导出与本地历史记录
-import * as E from "./engine.js?v=general2";
+import * as E from "./engine.js?v=tongji1";
 import { pdfToText } from "./pdftext.js?v=score13";
 import { reportPdf } from "./reportpdf.js";
 import { docxToText } from "./docxtext.js";
@@ -8,7 +8,14 @@ import {
   GENERAL_PROMPT_MODES,
   reviewGeneralPaper,
   buildGeneralPrompt,
-} from "./general-review.js?v=general2";
+} from "./general-review.js?v=tongji1";
+import {
+  isTongjiEndpoint,
+  groupTongjiModels,
+  getTongjiPerkPrefs,
+  mountTongjiPerkCard,
+  burstTongjiSakura,
+} from "./tongji.js?v=tongji1";
 
 const $ = s => document.querySelector(s);
 const scrollMode = () => document.documentElement.dataset.motion === "reduce" || matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
@@ -348,7 +355,11 @@ function syncQuickProv() {
   document.querySelectorAll("#quickProv [data-qp]").forEach(b => {
     b.classList.toggle("on", b.dataset.qp === cur);
   });
+  tjPerks?.sync();
 }
+const tjPerks = mountTongjiPerkCard({
+  getActive: () => isTongjiEndpoint(provider || $("#prov").value, $("#base").value.trim()),
+});
 function persistEndpoint() {
   if (!$("#remember").checked) return;
   store.set("ps_prov", $("#prov").value || null);
@@ -372,9 +383,15 @@ async function detectModels(autoOpen = true) {
   balance = null;
   refreshBalance();
   if (r.ok) {
-    status("ok", `${r.providerName} · ${r.chat.length} 个对话模型`);
+    const isTj = isTongjiEndpoint(r.provider, r.base || base);
+    status("ok", `${r.providerName}${isTj ? " · 校友专享" : ""} · ${r.chat.length} 个对话模型`);
     const saved = store.get("ps_model");
-    chat.load([{ title: "对话模型", items: r.chat }], r.chat.includes(saved) ? saved : r.defaultChat, autoOpen);
+    if (isTj) {
+      const { groups, preferredDefault } = groupTongjiModels(r.chat);
+      chat.load(groups, r.chat.includes(saved) ? saved : (preferredDefault || r.defaultChat), autoOpen);
+    } else {
+      chat.load([{ title: "对话模型", items: r.chat }], r.chat.includes(saved) ? saved : r.defaultChat, autoOpen);
+    }
   } else {
     status("err", r.providerName ? `${r.providerName} · 无法获取列表` : "识别失败");
     showErr(r.error + (!E.net.proxied && /浏览器无法访问/.test(r.error) ? "。可以在“服务商与地址”里换中转地址，或使用本地版 papersim-web。" : ""));
@@ -416,9 +433,10 @@ document.querySelectorAll("#quickProv [data-qp]").forEach(btn => {
     $("#base").value = qp && E.PROVIDERS[qp] ? E.PROVIDERS[qp].base : "";
     syncQuickProv();
     persistEndpoint();
+    if (qp === "tongji") burstTongjiSakura();
     if ($("#key").value.trim().length >= 16) detectModels(true);
     else {
-      status("", qp === "tongji" ? "已选同济 AGI · 请填 key" : "未填写");
+      status("", qp === "tongji" ? "已激活同济专享 · 请填 key" : "未填写");
       $("#key").focus();
     }
   };
@@ -467,6 +485,8 @@ $("#run").onclick = async () => {
   $("#runSummary").innerHTML = "<h3>审阅进行中</h3><p>正在调用所选模型进行逻辑分析与学科知识库对照，完成后显示诊断与修改提示词。</p>";
   $("#papers").innerHTML = "";
 
+  const isTjRun = isTongjiEndpoint(provider || $("#prov").value, $("#base").value.trim());
+  const tjPrefs = getTongjiPerkPrefs();
   const promptMode = document.querySelector('input[name="promptMode"]:checked')?.value || "comprehensive";
   const settings = {
     paperType: $("#paperType").value || "general",
@@ -477,6 +497,8 @@ $("#run").onclick = async () => {
     structure: selected.includes("structure"),
     promptMode,
     model: chat.value,
+    campusCompact: isTjRun && tjPrefs.tokenSaver,
+    tongjiNormBoost: isTjRun && tjPrefs.normBoost,
   };
 
   const cli = client(true);
@@ -532,6 +554,7 @@ $("#run").onclick = async () => {
         const rev = await reviewGeneralPaper(docs[i], cli, {
           ...settings,
           signal: runAbort.signal,
+          onCampusSaving: stat => tjPerks.showSavedStats(stat),
           onProgress: st => {
             streamState = st;
             updateLiveStatus();

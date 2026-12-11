@@ -21,6 +21,11 @@
   background:
     radial-gradient(38% 14% at 25% 62%,rgba(255,79,163,.16),transparent 70%),
     radial-gradient(32% 12% at 68% 56%,rgba(45,226,230,.15),transparent 70%)}
+:root[data-theme=tongji] .cityscape .fog{
+  background:
+    radial-gradient(40% 15% at 26% 58%,rgba(255,158,199,.22),transparent 72%),
+    radial-gradient(34% 13% at 68% 54%,rgba(111,231,251,.16),transparent 70%),
+    radial-gradient(46% 18% at 15% 68%,rgba(255,182,216,.15),transparent 72%)}
 .cityscape .fog.b{opacity:.75;background:
     radial-gradient(34% 11% at 46% 63%,rgba(180,210,235,.16),transparent 70%),
     radial-gradient(28% 9% at 80% 55%,rgba(180,210,235,.10),transparent 70%)}

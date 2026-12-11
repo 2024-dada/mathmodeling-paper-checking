@@ -35,6 +35,22 @@ if (host) {
       primaryGlow: "magenta",
       secondaryGlow: "cyan",
     },
+    tongji: {
+      img: { w: 1672, h: 941 },
+      pipe: [[0.25, 0.537], [0.34, 0.533], [0.42, 0.528], [0.55, 0.512], [0.62, 0.497], [0.68, 0.48], [0.74, 0.462], [0.79, 0.445], [0.855, 0.418]],
+      strips: [
+        [[0.705, 0.02], [0.713, 0.19], [0.732, 0.265], [0.745, 0.42]],
+        [[0.528, 0.29], [0.532, 0.52]],
+        [[0.774, 0.21], [0.779, 0.42]],
+      ],
+      rail: [[0.0, 0.888], [0.14, 0.845], [0.29, 0.803], [0.43, 0.765], [0.56, 0.731], [0.7, 0.692], [0.82, 0.648]],
+      windows: [[0.6, 0.2, 0.79, 0.56], [0.875, 0.22, 1.0, 0.66], [0.53, 0.38, 0.6, 0.55]],
+      coreStroke: "#ffe8f3",
+      rainStroke: "#ffd6ea",
+      primaryGlow: "sakura",
+      secondaryGlow: "cyan",
+      sakuraPetals: true,
+    },
   };
 
   const canvas = document.createElement("canvas");
@@ -42,7 +58,7 @@ if (host) {
   host.appendChild(canvas);
   const ctx = canvas.getContext("2d");
   let W = 0, H = 0, DPR = 1, map = null, raf = 0, last = 0, running = false;
-  let pulses = [], sweeps = [], twinkles = [], drops = [], railGlint = null, nextGlint = 0;
+  let pulses = [], sweeps = [], twinkles = [], drops = [], petals = [], railGlint = null, nextGlint = 0;
 
   const rnd = (a, b) => a + Math.random() * (b - a);
   function sprite(color, size = 64) {
@@ -61,10 +77,14 @@ if (host) {
     ice: sprite("rgba(160,244,255,1)"),
     warm: sprite("rgba(255,207,134,1)"),
     magenta: sprite("rgba(255,92,175,1)"),
+    sakura: sprite("rgba(255,162,205,1)"),
   };
 
   const getQuality = () => document.documentElement.dataset.quality || "high";
-  const getSceneSpec = () => document.documentElement.dataset.theme === "cyber" ? SCENES.cyber : SCENES.harbor;
+  const getSceneSpec = () => {
+    const th = document.documentElement.dataset.theme;
+    return th === "cyber" ? SCENES.cyber : th === "tongji" ? SCENES.tongji : SCENES.harbor;
+  };
 
   function line(pts) {
     const P = pts.map(([x, y]) => [map.x + x * map.w, map.y + y * map.h]);
@@ -107,7 +127,21 @@ if (host) {
       }
     }
     const dropDivisor = q === "ultra" ? 11500 : 17500;
-    drops = Array.from({ length: Math.min(180, Math.round(W * H / dropDivisor)) }, () => ({ x: rnd(0, W), y: rnd(0, H), l: rnd(10, 22), v: rnd(7, 12), a: rnd(0.04, 0.1) }));
+    drops = spec.sakuraPetals ? [] : Array.from({ length: Math.min(180, Math.round(W * H / dropDivisor)) }, () => ({ x: rnd(0, W), y: rnd(0, H), l: rnd(10, 22), v: rnd(7, 12), a: rnd(0.04, 0.1) }));
+    const petalCount = spec.sakuraPetals ? (q === "ultra" ? 56 : 34) : 0;
+    petals = Array.from({ length: petalCount }, () => ({
+      x: rnd(0, W),
+      y: rnd(0, H),
+      sz: rnd(3.2, 6.8),
+      vy: rnd(22, 46),
+      vx: rnd(-18, -6),
+      swayAmp: rnd(12, 28),
+      swaySpd: rnd(0.8, 1.8),
+      ph: rnd(0, 6.28),
+      rot: rnd(0, 6.28),
+      vr: rnd(-1.4, 1.4),
+      a: rnd(0.32, 0.72),
+    }));
   }
 
   function comet(c, glow, width) {
@@ -190,19 +224,41 @@ if (host) {
     }
 
     ctx.globalCompositeOperation = "source-over";
-    ctx.strokeStyle = spec.rainStroke;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (const d of drops) {
-      d.y += d.v * dt * 60;
-      d.x -= d.v * dt * 9;
-      if (d.y > H) { d.y = -20; d.x = rnd(0, W + 60); }
-      ctx.moveTo(d.x, d.y);
-      ctx.lineTo(d.x - d.l * 0.15, d.y + d.l);
+    if (petals.length) {
+      for (const p of petals) {
+        p.y += p.vy * dt;
+        p.x += (p.vx + Math.sin(ts * p.swaySpd + p.ph) * p.swayAmp) * dt;
+        p.rot += p.vr * dt;
+        if (p.y > H + 16) { p.y = -14; p.x = rnd(-20, W + 60); }
+        if (p.x < -30) p.x = W + 20;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.globalAlpha = p.a;
+        ctx.fillStyle = "#ffb2d3";
+        ctx.beginPath();
+        ctx.moveTo(0, -p.sz);
+        ctx.bezierCurveTo(p.sz * 0.85, -p.sz * 0.45, p.sz * 0.75, p.sz * 0.7, 0, p.sz);
+        ctx.bezierCurveTo(-p.sz * 0.75, p.sz * 0.7, -p.sz * 0.85, -p.sz * 0.45, 0, -p.sz);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+    } else {
+      ctx.strokeStyle = spec.rainStroke;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (const d of drops) {
+        d.y += d.v * dt * 60;
+        d.x -= d.v * dt * 9;
+        if (d.y > H) { d.y = -20; d.x = rnd(0, W + 60); }
+        ctx.moveTo(d.x, d.y);
+        ctx.lineTo(d.x - d.l * 0.15, d.y + d.l);
+      }
+      ctx.globalAlpha = 0.07;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
     }
-    ctx.globalAlpha = 0.07;
-    ctx.stroke();
-    ctx.globalAlpha = 1;
   }
 
   function shouldPause() {

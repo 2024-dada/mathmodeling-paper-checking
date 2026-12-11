@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { makeDocument, PROVIDERS, candidatesForKey, providerForBase, Client, net } from "../site/engine.js";
 import {
+  PAPER_TYPES,
   GENERAL_PROMPT_MODES,
   preparePaperExcerpt,
   buildGeneralReviewMessages,
@@ -9,6 +10,11 @@ import {
   reviewGeneralPaper,
   buildGeneralPrompt,
 } from "../site/general-review.js";
+import {
+  isTongjiEndpoint,
+  compactPaperForCampus,
+  groupTongjiModels,
+} from "../site/tongji.js";
 
 const SAMPLE_PAPER = `
 摘要
@@ -200,4 +206,30 @@ test("Tongji AGI provider recognition and SSE streaming progress work without js
   } finally {
     net.fetch = origFetch;
   }
+});
+
+test("Tongji exclusive token compaction, model tiering, and academic norm boost preserve text integrity", () => {
+  assert.equal(isTongjiEndpoint("tongji", ""), true);
+  assert.equal(isTongjiEndpoint("custom", "https://agi.tongji.edu.cn/v1"), true);
+  assert.equal(isTongjiEndpoint("openai", "https://api.openai.com/v1"), false);
+  assert.ok(PAPER_TYPES.tongji_thesis);
+
+  const bloated = "摘要   \n\n\n\n本文提出   E = mc^2   模型。\n---------\n\n\n实验误差降低  18.5% 。  \n";
+  const c = compactPaperForCampus(bloated);
+  assert.ok(c.savedChars > 10);
+  assert.ok(c.text.includes("本文提出 E = mc^2 模型。"));
+  assert.ok(c.text.includes("实验误差降低 18.5% 。"));
+
+  const tiered = groupTongjiModels(["deepseek-r1", "deepseek-v3", "custom-campus-7b", "qwq-32b"]);
+  assert.equal(tiered.preferredDefault, "deepseek-v3");
+  assert.equal(tiered.groups.length, 3);
+  assert.ok(tiered.groups[0].items.includes("deepseek-v3"));
+  assert.ok(tiered.groups[2].items.includes("deepseek-r1"));
+
+  const built = buildGeneralReviewMessages(
+    { name: "tj_thesis", sourceText: bloated, text: bloated },
+    { paperType: "tongji_thesis", campusCompact: true, tongjiNormBoost: true },
+  );
+  assert.ok(built.campusSaving.savedChars > 10);
+  assert.ok(built.messages[1].content.includes("同济大学学术与工程论文专享强化审阅要点"));
 });

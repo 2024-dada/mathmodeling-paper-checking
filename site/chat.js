@@ -1,5 +1,5 @@
-// chat.js — AI 对话与提示词进一步优化（支持按检测记录持久化与本地转发）
-import { net, authHeaders } from './engine.js?v=general2';
+// chat.js — AI 流式丝滑对话与提示词进一步优化（支持按检测记录持久化、推理思考折叠与本地转发）
+import { net, authHeaders } from './engine.js?v=tongji1';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -55,9 +55,29 @@ function buildSystem(prompts) {
   return `你是数学建模论文优化专家助手。用户完成了论文自查，系统生成了如下优化提示词，供把论文内容提交给 AI 进行改写时使用：\n\n${block}\n\n---\n\n根据用户的具体需求，进一步完善优化提示词。默认交付详细、可执行的指导，不直接输出润色后的正文；保留原指导的信息保护、原文定位、31类复核与验收要求。如需提供更新后的完整提示词，请使用以下格式：\n\n\`\`\`updated-prompt:论文名称\n完整的更新后提示词\n\`\`\`\n\n用中文回复。`;
 }
 
-function parseBubble(content) {
+function splitThinking(rawContent, extraReasoning = '') {
+  let text = String(rawContent ?? '');
+  let think = String(extraReasoning ?? '');
+  const closed = text.match(/<think>([\s\S]*?)<\/think>/i);
+  if (closed) {
+    think = (think ? think + '\n' : '') + closed[1].trim();
+    text = text.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+  } else if (/<think>/i.test(text)) {
+    const idx = text.search(/<think>/i);
+    think = (think ? think + '\n' : '') + text.slice(idx + 7).trim();
+    text = text.slice(0, idx).trim();
+  }
+  return { think, text };
+}
+
+function parseBubble(content, extraReasoning = '', streaming = false) {
+  const { think, text } = splitThinking(content, extraReasoning);
   const blocks = [];
-  const html = esc(content)
+  let html = '';
+  if (think) {
+    html += `<details class="chat-think"${streaming && !text ? ' open' : ''}><summary>💭 深度思考过程（${think.length} 字）</summary><div>${esc(think)}</div></details>`;
+  }
+  html += esc(text)
     .replace(/```updated-prompt:([^\n]*)\n([\s\S]*?)```/g, (_, name, code) => {
       const i = blocks.length;
       blocks.push({ name: name.trim(), content: code.trim() });
@@ -65,6 +85,9 @@ function parseBubble(content) {
     })
     .replace(/```[\w]*\n?([\s\S]*?)```/g, (_, code) => `<pre>${esc(code)}</pre>`)
     .replace(/`([^`\n]+)`/g, (_, c) => `<code class="chat-code">${esc(c)}</code>`);
+  if (streaming && !text && !think) {
+    html = '<span style="color:var(--ink3)">正在连接模型流式输出…</span>';
+  }
   return { html, blocks };
 }
 
@@ -88,14 +111,10 @@ function applyPrompt(name, content) {
   return false;
 }
 
-function appendMessage(role, content) {
-  const container = $('#chatMessages');
-  if (!container) return;
-  const div = document.createElement('div');
-  div.className = `chat-bubble chat-${role}`;
-  if (role === 'assistant') {
-    const { html, blocks } = parseBubble(content);
-    div.innerHTML = html;
+function hydrateAssistantBubble(div, content, extraReasoning = '', streaming = false) {
+  const { html, blocks } = parseBubble(content, extraReasoning, streaming);
+  div.innerHTML = html;
+  if (!streaming) {
     blocks.forEach((block, i) => {
       const row = div.querySelector(`.chat-apply-row[data-idx="${i}"]`);
       if (!row) return;
@@ -110,6 +129,30 @@ function appendMessage(role, content) {
       };
       row.appendChild(btn);
     });
+    if (typeof window.renderMathInElement === 'function') {
+      try {
+        window.renderMathInElement(div, {
+          delimiters: [
+            { left: '$$', right: '$$', display: true },
+            { left: '$', right: '$', display: false },
+            { left: '\\(', right: '\\)', display: false },
+            { left: '\\[', right: '\\]', display: true },
+          ],
+          ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'],
+          throwOnError: false,
+        });
+      } catch {}
+    }
+  }
+}
+
+function appendMessage(role, content) {
+  const container = $('#chatMessages');
+  if (!container) return null;
+  const div = document.createElement('div');
+  div.className = `chat-bubble chat-${role}`;
+  if (role === 'assistant') {
+    hydrateAssistantBubble(div, content, '', false);
   } else if (role === 'error') {
     div.className = 'chat-bubble chat-error';
     div.textContent = content;
@@ -118,6 +161,7 @@ function appendMessage(role, content) {
   }
   container.appendChild(div);
   container.scrollTop = container.scrollHeight;
+  return div;
 }
 
 async function send() {
@@ -134,7 +178,7 @@ async function send() {
   if (chatHistory.length === 0) {
     const prompts = getPrompts();
     if (!prompts.length) {
-      if (status) status.textContent = '请先完成检测，生成优化提示词后再与 AI 交流';
+      if (status) status.textContent = '请先完成检查，生成优化提示词后再与 AI 交流';
       return;
     }
     chatHistory.push({ role: 'system', content: buildSystem(prompts) });
@@ -146,21 +190,78 @@ async function send() {
   isSending = true;
   const sendBtn = $('#chatSend');
   if (sendBtn) sendBtn.disabled = true;
-  if (status) status.textContent = 'AI 思考中…';
+  if (status) status.textContent = 'AI 正在流式回复…';
+
+  const container = $('#chatMessages');
+  const liveBubble = appendMessage('assistant', '');
+  if (liveBubble) hydrateAssistantBubble(liveBubble, '', '', true);
+
   try {
     const headers = authHeaders(base, key);
+    const useStream = !net.proxied;
     const resp = await net.fetch(`${base}/chat/completions`, {
       method: 'POST', headers,
-      body: JSON.stringify({ model, temperature: 0.4, messages: chatHistory })
+      body: JSON.stringify({ model, temperature: 0.4, messages: chatHistory, ...(useStream ? { stream: true } : {}) })
     });
     if (!resp.ok) { const t = await resp.text(); throw new Error(`API ${resp.status}: ${t.slice(0, 200)}`); }
-    const data = await resp.json();
-    const reply = data.choices?.[0]?.message?.content || '（无回复）';
-    chatHistory.push({ role: 'assistant', content: reply });
-    appendMessage('assistant', reply);
+
+    const ctype = (resp.headers?.get?.('content-type') || '').toLowerCase();
+    let reply = '', reasoning = '';
+
+    if (!useStream || !resp.body || ctype.includes('application/json')) {
+      const data = await resp.json();
+      const msg = data.choices?.[0]?.message || {};
+      reply = msg.content || '（无回复）';
+      reasoning = msg.reasoning_content || '';
+    } else {
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '', rafPending = false;
+      const schedulePaint = () => {
+        if (rafPending || !liveBubble) return;
+        rafPending = true;
+        requestAnimationFrame(() => {
+          rafPending = false;
+          hydrateAssistantBubble(liveBubble, reply, reasoning, true);
+          if (container) container.scrollTop = container.scrollHeight;
+        });
+      };
+      const consume = line => {
+        const tr = line.trim();
+        if (!tr.startsWith('data:')) return;
+        const payload = tr.slice(5).trim();
+        if (!payload || payload === '[DONE]') return;
+        try {
+          const j = JSON.parse(payload);
+          const d = j.choices?.[0]?.delta || j.choices?.[0]?.message || {};
+          if (typeof d.reasoning_content === 'string') reasoning += d.reasoning_content;
+          if (typeof d.content === 'string') reply += d.content;
+          schedulePaint();
+        } catch {}
+      };
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        let nl;
+        while ((nl = buf.indexOf('\n')) >= 0) {
+          consume(buf.slice(0, nl));
+          buf = buf.slice(nl + 1);
+        }
+      }
+      buf += decoder.decode();
+      if (buf.trim()) buf.split('\n').forEach(consume);
+      if (!reply && !reasoning) reply = '（无回复）';
+    }
+
+    const stored = reasoning && !/<think>/i.test(reply) ? `<think>${reasoning}</think>\n${reply}` : reply;
+    chatHistory.push({ role: 'assistant', content: stored });
+    if (liveBubble) hydrateAssistantBubble(liveBubble, stored, '', false);
+    if (container) container.scrollTop = container.scrollHeight;
     saveChat();
     if (status) status.textContent = '';
   } catch (e) {
+    if (liveBubble) liveBubble.remove();
     chatHistory.pop();
     saveChat();
     appendMessage('error', '发送失败：' + e.message);

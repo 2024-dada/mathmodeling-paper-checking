@@ -1,4 +1,12 @@
-import * as E from "./engine.js?v=general2";
+import * as E from "./engine.js?v=tongji1";
+import {
+  isTongjiEndpoint,
+  groupTongjiModels,
+  getTongjiPerkPrefs,
+  compactPaperForCampus,
+  mountTongjiPerkCard,
+  burstTongjiSakura,
+} from "./tongji.js?v=tongji1";
 import { pdfToText } from "./pdftext.js?v=score13";
 import { reportPdf } from "./reportpdf.js";
 import { docxToText } from "./docxtext.js";
@@ -74,11 +82,18 @@ async function loadPdfjs() {
   }
   return pdfjs;
 }
-async function readDoc(f, isExclude) {
+async function readDoc(f, isExclude, statAcc = null) {
   let raw, extraction = null;
   if (/\.pdf$/i.test(f.name)) raw = await pdfToText(await loadPdfjs(), new Uint8Array(await f.arrayBuffer()), info => { extraction = info; });
   else if (/\.docx$/i.test(f.name)) raw = await docxToText(await f.arrayBuffer());
   else raw = await f.text();
+  if (!isExclude && statAcc) {
+    const c = compactPaperForCampus(raw);
+    statAcc.orig += raw.length;
+    statAcc.savedChars += c.savedChars;
+    statAcc.savedTokensEst += c.savedTokensEst;
+    raw = c.text;
+  }
   return { ...E.makeDocument(raw, f.name.replace(/\.[^.]+$/, ""), false, !isExclude),
     sourceText: raw, sourceFormat: f.name.split(".").at(-1).toLowerCase(), extraction };
 }
@@ -366,7 +381,11 @@ function syncQuickProv() {
   document.querySelectorAll("#quickProv [data-qp]").forEach(b => {
     b.classList.toggle("on", b.dataset.qp === cur);
   });
+  tjPerks?.sync();
 }
+const tjPerks = mountTongjiPerkCard({
+  getActive: () => isTongjiEndpoint(provider || $("#prov").value, $("#base").value.trim()),
+});
 function persistEndpoint() {
   if (!$("#remember").checked) return;
   store.set("ps_prov", $("#prov").value || null);
@@ -389,9 +408,15 @@ async function detectModels(autoOpen = true) {
   persistEndpoint();
   refreshBalance();
   if (r.ok) {
-    status("ok", `${r.providerName} · ${r.chat.length} 个对话模型`);
+    const isTj = isTongjiEndpoint(r.provider, r.base || base);
+    status("ok", `${r.providerName}${isTj ? " · 校友专享" : ""} · ${r.chat.length} 个对话模型`);
     const saved = store.get("ps_model");
-    chat.load([{ title: "对话模型", items: r.chat }], r.chat.includes(saved) ? saved : r.defaultChat, autoOpen);
+    if (isTj) {
+      const { groups, preferredDefault } = groupTongjiModels(r.chat);
+      chat.load(groups, r.chat.includes(saved) ? saved : (preferredDefault || r.defaultChat), autoOpen);
+    } else {
+      chat.load([{ title: "对话模型", items: r.chat }], r.chat.includes(saved) ? saved : r.defaultChat, autoOpen);
+    }
     if (r.embed.length) { const se = store.get("ps_embed"); embed.load([{ title: "向量模型", items: r.embed }], r.embed.includes(se) ? se : ""); }
     else embed.disable("该服务商没有向量模型");
   } else {
@@ -433,9 +458,10 @@ document.querySelectorAll("#quickProv [data-qp]").forEach(btn => {
     $("#base").value = qp && E.PROVIDERS[qp] ? E.PROVIDERS[qp].base : "";
     syncQuickProv();
     persistEndpoint();
+    if (qp === "tongji") burstTongjiSakura();
     if ($("#key").value.trim().length >= 16) detectModels(true);
     else {
-      status("", qp === "tongji" ? "已选同济 AGI · 请填 key" : "未填写");
+      status("", qp === "tongji" ? "已激活同济专享 · 请填 key" : "未填写");
       $("#key").focus();
     }
   };
@@ -492,12 +518,18 @@ $("#run").onclick = async () => {
     const lex = E.compileLexicon(LEX);
     const all = [...files.papers.map(f => ["papers", f]), ...files.corpus.map(f => ["corpus", f]), ...files.exclude.map(f => ["exclude", f])];
     const got = { papers: [], corpus: [], exclude: [] };
+    const useTjCompact = isTongjiEndpoint(provider || $("#prov").value, $("#base").value.trim()) && getTongjiPerkPrefs().tokenSaver;
+    const tjStat = useTjCompact ? { orig: 0, savedChars: 0, savedTokensEst: 0 } : null;
     for (let i = 0; i < all.length; i++) {
       const [g, f] = all[i];
       await say(`读取文件 ${i + 1}/${all.length}：${f.name}`);
-      try { got[g].push(await readDoc(f, g === "exclude")); }
+      try { got[g].push(await readDoc(f, g === "exclude", g === "papers" ? tjStat : null)); }
       catch (e) { throw new Error(`读取 ${f.name} 失败：${e.message}`); }
       setProgress(3 + 27 * (i + 1) / all.length, `已读取 ${i + 1}/${all.length} 个文件`);
+    }
+    if (tjStat) {
+      const savedPct = tjStat.orig ? Math.round((tjStat.savedChars / tjStat.orig) * 1000) / 10 : 0;
+      tjPerks.showSavedStats({ ...tjStat, savedPct });
     }
     for (const d of got.papers) if (d.sentences.length < 3) toast(`${d.name} 几乎没抽出文字，可能是扫描版 PDF`);
     useLLM = configuredClient && (settings.review || settings.apply || settings.semantic || settings.logic || settings.hallucination || settings.polish);
