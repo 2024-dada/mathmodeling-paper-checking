@@ -1,5 +1,5 @@
 ﻿// chat.js — AI 流式丝滑对话与提示词进一步优化（支持按检测记录持久化、推理思考折叠与本地转发）
-import { net, authHeaders } from './engine.js?v=tongji3';
+import { net, authHeaders, fetchChatCompatible } from './engine.js?v=api12';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -199,10 +199,7 @@ async function send() {
   try {
     const headers = authHeaders(base, key);
     const useStream = !net.proxied;
-    const resp = await net.fetch(`${base}/chat/completions`, {
-      method: 'POST', headers,
-      body: JSON.stringify({ model, temperature: 0.4, messages: chatHistory, ...(useStream ? { stream: true } : {}) })
-    });
+    const resp = await fetchChatCompatible((...args) => net.fetch(...args), `${base}/chat/completions`, { method: 'POST', headers }, { model, temperature: 0.4, messages: chatHistory, ...(useStream ? { stream: true } : {}) });
     if (!resp.ok) { const t = await resp.text(); throw new Error(`API ${resp.status}: ${t.slice(0, 200)}`); }
 
     const ctype = (resp.headers?.get?.('content-type') || '').toLowerCase();

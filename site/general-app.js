@@ -1,5 +1,5 @@
 ﻿// 一般论文检查附站前端交互：文件提取、API 调度、诊断渲染、导出与本地历史记录
-import * as E from "./engine.js?v=tongji3";
+import * as E from "./engine.js?v=api12";
 import { pdfToText } from "./pdftext.js?v=score13";
 import { reportPdf } from "./reportpdf.js";
 import { docxToText } from "./docxtext.js";
@@ -328,11 +328,13 @@ async function refreshBalance(quiet = false) {
   if (!E.balanceSupported(provider)) { $("#balV").textContent = "—"; $("#balS").textContent = "该服务商没有公开的余额查询接口，请在官网控制台查看"; return null; }
   if (balancePromise) { await balancePromise; return refreshBalance(quiet); }
   if (!quiet) $("#balS").textContent = "查询中…";
+  const account = `${provider}|${$("#base").value.trim()}|${key}`;
   let r;
   try {
     balancePromise = E.getBalance(provider, $("#base").value.trim(), key);
     r = await balancePromise;
   } finally { balancePromise = null; }
+  if (account !== `${provider}|${$("#base").value.trim()}|${$("#key").value.trim()}`) return null;
   lastBalAt = Date.now();
   if (r.ok) {
     balance = r;

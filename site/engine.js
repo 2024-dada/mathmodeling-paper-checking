@@ -626,6 +626,9 @@ export async function getBalance(provider, base, key) {
   } catch (e) { return { ok: false, reason: errText(e) }; }
 }
 
+import { fetchChatCompatible } from './chat-compat.js?v=api12';
+export { fetchChatCompatible };
+
 export class Client {
   constructor({ key, base, model, embedModel = null, onUsage = null }) {
     this.key = key; this.base = (base || "https://api.openai.com/v1").replace(/\/$/, ""); this.model = model; this.embedModel = embedModel;
@@ -648,7 +651,7 @@ export class Client {
   async post(path, body, retries = 3, signal = null) {
     for (let k = 0; ; k++) {
       let r;
-      try { r = await net.fetch(this.base + path, { method: "POST", headers: authHeaders(this.base, this.key), body: JSON.stringify(body), ...(signal ? { signal } : {}) }); }
+      try { r = path === "/chat/completions" ? await fetchChatCompatible((...args) => net.fetch(...args), this.base + path, { method: "POST", headers: authHeaders(this.base, this.key), ...(signal ? { signal } : {}) }, body) : await net.fetch(this.base + path, { method: "POST", headers: authHeaders(this.base, this.key), body: JSON.stringify(body), ...(signal ? { signal } : {}) }); }
       catch (e) {
         if (signal?.aborted) { const err = new Error("已取消本次检查"); err.userCancelled = true; throw err; }
         throw new Error(errText(e));
@@ -736,12 +739,11 @@ export class Client {
     try {
       let r;
       try {
-        r = await net.fetch(this.base + "/chat/completions", {
+        r = await fetchChatCompatible((...args) => net.fetch(...args), this.base + "/chat/completions", {
           method: "POST",
           headers: authHeaders(this.base, this.key),
-          body: JSON.stringify({ ...body, stream: true }),
           signal: ctrl.signal,
-        });
+        }, { ...body, stream: true });
       } catch (e) {
         if (reason === "cancelled") { const err = new Error("已取消本次检查"); err.userCancelled = true; throw err; }
         if (reason === "first_timeout") throw new Error("等待模型网关首字响应超过 120 秒：请检查学校/自建网关是否在线、校园网/VPN 连接，或换一个负载更轻的模型");

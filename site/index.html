@@ -258,6 +258,7 @@ footer code{font:12px var(--mono);color:var(--cyan);background:rgba(45,226,230,.
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous" onload="initKaTeX()"></script>
 
+<style>.api-balance{display:inline-flex;align-items:center;gap:6px;margin:0 0 8px 12px;font-size:12px;color:var(--ink2);vertical-align:middle}.api-balance[hidden]{display:none}.api-balance strong{color:var(--cyan);font-family:var(--mono)}label[for="key"]{display:inline-block}</style>
 </head>
 <body>
 <div class="cityscape" aria-hidden="true"><div class="fog"></div><div class="fog b"></div></div>
@@ -564,8 +565,8 @@ footer code{font:12px var(--mono);color:var(--cyan);background:rgba(45,226,230,.
   <div class="appearance-footer"><button type="button" class="btn" data-reset-appearance>恢复默认</button><button type="button" class="btn primary" data-appearance-done>完成</button></div>
 </dialog>
 <script type="module" src="scene.js?v=tongji2"></script>
-<script type="module" src="app.js?v=tongji3"></script>
-<script type="module" src="chat.js?v=tongji3"></script>
+<script type="module" src="app.js?v=api12"></script>
+<script type="module" src="chat.js?v=api12"></script>
 
 <script>
 function initKaTeX() {
@@ -609,6 +610,7 @@ function initKaTeX() {
 }
 </script>
 
+<script type="module" src="api-balance.js?v=api12"></script>
 </body>
 </html>
 

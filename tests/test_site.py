@@ -121,5 +121,6 @@ def test_writing_guidance_contracts():
                     str(ROOT / "tests/writing-restraint.test.mjs"),
                     str(ROOT / "tests/writing-score.test.mjs"),
                     str(ROOT / "tests/readiness.test.mjs"),
-                    str(ROOT / "tests/general-review.test.mjs")],
+                    str(ROOT / "tests/general-review.test.mjs"),
+                    str(ROOT / "tests/chat-compat.test.mjs")],
                    capture_output=True, text=True, encoding="utf-8", check=True)
