@@ -1,11 +1,19 @@
 ﻿// chat.js — AI 流式丝滑对话与提示词进一步优化（支持按检测记录持久化、推理思考折叠与本地转发）
-import { net, authHeaders, fetchChatCompatible } from './engine.js?v=api12';
+import { net, authHeaders, fetchChatCompatible } from './engine.js?v=review14';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 let currentRunId = null;
 let chatHistory = [];
 let isSending = false;
+let pending = null;
+
+function cancelPending() {
+  pending?.abort();
+  pending = null;
+  isSending = false;
+  if ($('#chatSend')) $('#chatSend').disabled = false;
+}
 
 const isGeneral = () => document.body?.dataset?.siteMode === 'general';
 const CHAT_PREFIX = () => isGeneral() ? 'ps_gchat_' : 'ps_chat_';
@@ -32,8 +40,8 @@ function loadChat(runId) {
 
 function getConfig() {
   const key = ($('#key') || {}).value?.trim() || '';
-  const base = (($('#base') || {}).value?.trim() || 'https://api.openai.com/v1').replace(/\/$/, '');
-  const model = localStorage.getItem('ps_model') || '';
+  const base = (($('#base') || {}).value?.trim() || '').replace(/\/$/, '');
+  const model = $('#cmChat .cv:not(.disabled) span:not(.ph)')?.textContent.trim() || '';
   return { key, base, model };
 }
 
@@ -93,11 +101,13 @@ function parseBubble(content, extraReasoning = '', streaming = false) {
 
 function applyPrompt(name, content) {
   const papers = [...document.querySelectorAll('.paper')];
+  const matches = papers.filter(card => card.querySelector('h3')?.textContent.trim() === name);
+  if (papers.length > 1 && matches.length !== 1) return false;
   for (const card of papers) {
     const cardName = card.querySelector('h3')?.textContent?.trim() || '';
     const textarea = card.querySelector('textarea.prompt');
     if (!textarea) continue;
-    if (papers.length === 1 || !name || cardName.includes(name) || name.includes(cardName)) {
+    if (papers.length === 1 || cardName === name) {
       textarea.value = content;
       textarea.style.transition = 'border-color .4s';
       textarea.style.borderColor = 'var(--mint)';
@@ -171,21 +181,22 @@ async function send() {
   const userText = (input?.value || '').trim();
   if (!userText) return;
   const { key, base, model } = getConfig();
-  if (!key || !model) {
+  if (!key || !model || !base) {
     if (status) status.textContent = '请先填写 API Key 并选择模型';
     return;
   }
-  if (chatHistory.length === 0) {
-    const prompts = getPrompts();
-    if (!prompts.length) {
-      if (status) status.textContent = '请先完成检查，生成优化提示词后再与 AI 交流';
-      return;
-    }
-    chatHistory.push({ role: 'system', content: buildSystem(prompts) });
+  const prompts = getPrompts();
+  if (!prompts.length) {
+    if (status) status.textContent = '请先完成检查，生成优化提示词后再交流';
+    return;
   }
-  chatHistory.push({ role: 'user', content: userText });
+  const controller = new AbortController();
+  pending = controller;
+  const question = { role: 'user', content: userText };
+  const recent = chatHistory.filter(m => ['user', 'assistant'].includes(m.role)).slice(-8)
+    .map(m => m.role === 'assistant' ? { role: m.role, content: m.content.replace(/<think>[\s\S]*?<\/think>/gi, '').trim() } : m);
+  const messages = [{ role: 'system', content: buildSystem(prompts) }, ...recent, question];
   appendMessage('user', userText);
-  saveChat();
   if (input) input.value = '';
   isSending = true;
   const sendBtn = $('#chatSend');
@@ -199,7 +210,7 @@ async function send() {
   try {
     const headers = authHeaders(base, key);
     const useStream = !net.proxied;
-    const resp = await fetchChatCompatible((...args) => net.fetch(...args), `${base}/chat/completions`, { method: 'POST', headers }, { model, temperature: 0.4, messages: chatHistory, ...(useStream ? { stream: true } : {}) });
+    const resp = await fetchChatCompatible((...args) => net.fetch(...args), `${base}/chat/completions`, { method: 'POST', headers, signal: controller.signal }, { model, temperature: 0.4, messages, ...(useStream ? { stream: true } : {}) });
     if (!resp.ok) { const t = await resp.text(); throw new Error(`API ${resp.status}: ${t.slice(0, 200)}`); }
 
     const ctype = (resp.headers?.get?.('content-type') || '').toLowerCase();
@@ -218,6 +229,7 @@ async function send() {
         if (rafPending || !liveBubble) return;
         rafPending = true;
         requestAnimationFrame(() => {
+          if (pending !== controller) return;
           rafPending = false;
           hydrateAssistantBubble(liveBubble, reply, reasoning, true);
           if (container) container.scrollTop = container.scrollHeight;
@@ -252,20 +264,26 @@ async function send() {
     }
 
     const stored = reasoning && !/<think>/i.test(reply) ? `<think>${reasoning}</think>\n${reply}` : reply;
-    chatHistory.push({ role: 'assistant', content: stored });
+    if (pending !== controller) return;
+    const answer = reply.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+    if (!answer || answer === '（无回复）') throw new Error('接口未返回回答');
+    chatHistory.push(question, { role: 'assistant', content: answer });
     if (liveBubble) hydrateAssistantBubble(liveBubble, stored, '', false);
     if (container) container.scrollTop = container.scrollHeight;
     saveChat();
     if (status) status.textContent = '';
   } catch (e) {
+    if (pending !== controller) return;
     if (liveBubble) liveBubble.remove();
-    chatHistory.pop();
-    saveChat();
+    if (input && !input.value) input.value = userText;
     appendMessage('error', '发送失败：' + e.message);
     if (status) status.textContent = '';
   } finally {
-    isSending = false;
-    if (sendBtn) sendBtn.disabled = false;
+    if (pending === controller) {
+      pending = null;
+      isSending = false;
+      if (sendBtn) sendBtn.disabled = false;
+    }
   }
 }
 
@@ -275,6 +293,8 @@ function openChatForRun(runId) {
   section.style.display = 'block';
   const navChat = $('#navChat');
   if (navChat) navChat.hidden = false;
+  cancelPending();
+  if ($('#chatInput')) $('#chatInput').value = '';
   currentRunId = runId || null;
   chatHistory = loadChat(currentRunId);
   const msgs = $('#chatMessages');
@@ -295,6 +315,7 @@ window.addEventListener('papersim:results', e => {
 });
 
 window.addEventListener('papersim:run-start', () => {
+  cancelPending();
   saveChat();
   currentRunId = null;
   chatHistory = [];

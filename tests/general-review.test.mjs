@@ -233,3 +233,19 @@ test("Tongji exclusive token compaction, model tiering, and academic norm boost 
   assert.ok(built.campusSaving.savedChars > 10);
   assert.ok(built.messages[1].content.includes("同济大学学术与工程论文专享强化审阅要点"));
 });
+
+test("reject incomplete reviews without treating genuine empty lists as failures", () => {
+  const valid = { overall_assessment: "已核对引文及上下文。", scores: { knowledge: 90 }, knowledge_issues: [] };
+  const review = raw => normalizeReviewResult(raw, {}, { logic: false, structure: false });
+  assert.deepEqual(review(valid).knowledgeIssues, []);
+  const entry = { issue: "引文存在异文", fix: "核对版本", certainty: "知识库确定误用" };
+  const result = review({ ...valid, knowledge_issues: [entry] });
+  assert.equal(result.knowledgeIssues[0].certainty, "高风险待核实");
+  assert.match(result.knowledgeIssues[0].knowledgeBasis, /未提供/);
+  assert.throws(() => normalizeReviewResult({}, {}), /总体诊断/);
+  assert.throws(() => review({ ...valid, knowledge_issues: null }), /knowledge_issues/);
+  assert.throws(() => review({ ...valid, knowledge_issues: [{ issue: "缺少出处" }] }), /条目/);
+  for (const knowledge of [undefined, null, "", false, 101]) {
+    assert.throws(() => review({ ...valid, scores: { knowledge } }), /scores.knowledge/);
+  }
+});

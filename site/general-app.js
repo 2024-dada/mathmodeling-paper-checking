@@ -1,14 +1,15 @@
 ﻿// 一般论文检查附站前端交互：文件提取、API 调度、诊断渲染、导出与本地历史记录
-import * as E from "./engine.js?v=api12";
+import * as E from "./engine.js?v=review14";
 import { pdfToText } from "./pdftext.js?v=score13";
-import { reportPdf } from "./reportpdf.js";
+import { reportPdf, staticReportBody } from "./reportpdf.js?v=review14";
 import { docxToText } from "./docxtext.js";
 import {
   PAPER_TYPES,
   GENERAL_PROMPT_MODES,
   reviewGeneralPaper,
+  reviewScope,
   buildGeneralPrompt,
-} from "./general-review.js?v=tongji1";
+} from "./general-review.js?v=review14";
 import {
   isTongjiEndpoint,
   groupTongjiModels,
@@ -121,7 +122,7 @@ async function readDoc(f, keepRefs) {
   else if (/\.docx$/i.test(f.name)) raw = await docxToText(await f.arrayBuffer());
   else raw = await f.text();
   const doc = E.makeDocument(raw, f.name.replace(/\.[^.]+$/, ""), false, !keepRefs);
-  return { ...doc, sourceText: doc.text, rawLength: raw.length };
+  return { ...doc, sourceText: E.reviewText(raw, keepRefs), rawLength: raw.length };
 }
 
 function addFiles(list) {
@@ -310,16 +311,19 @@ function savePrice() {
 
 function estimate(u) {
   const pi = parseFloat($("#pIn").value), po = parseFloat($("#pOut").value);
-  if (isNaN(pi) && isNaN(po)) return null;
+  if (u.unreported || (!u.input && !u.output) ||
+      (u.input && !(pi >= 0)) || (u.output && !(po >= 0))) return null;
   return ((u.input * (pi || 0)) + (u.output * (po || 0))) / 1e6;
 }
 function showUsage(u) {
   usage = u;
   $("#useS").textContent = `${u.calls} 次调用 · 输入 ${fmtN(u.input)} · 输出 ${fmtN(u.output)} tokens` + (u.cached ? ` · 缓存命中 ${fmtN(u.cached)}` : "");
+  if (u.unreported) $("#useS").textContent += ` · ${u.unreported} 次未返回用量，统计不完整`;
   const est = estimate(u), cur = $("#pCur").value;
   if (est != null) { $("#costV").textContent = "≈ " + money(est, cur); $("#costS").textContent = "按填写的模型单价估算"; }
+  else if (u.unreported || u.embed) { $("#costV").textContent = "—"; $("#costS").textContent = "用量不完整或涉及向量费用，请查看服务商账单"; }
   else if (u.calls) { $("#costV").textContent = "—"; $("#costS").textContent = "在“服务商、地址与单价”里填写单价即可估算金额"; }
-  if (last) { last.accountText = $("#meter").innerText; last.usage = { ...usage }; }
+  // 仪表显示本批累计量，历史与导出只使用本篇增量。
   if (detecting && u.calls && Date.now() - lastBalAt > 8000 && balance) refreshBalance(true);
 }
 async function refreshBalance(quiet = false) {
@@ -370,6 +374,7 @@ function persistEndpoint() {
 }
 
 async function detectModels(autoOpen = true) {
+  clearTimeout(timer);
   const key = $("#key").value.trim(), my = ++seq;
   showErr("");
   if (!key) { status("", "未填写"); chat.disable(); provider = null; syncQuickProv(); refreshBalance(); renderUpload(); return; }
@@ -377,7 +382,7 @@ async function detectModels(autoOpen = true) {
   status("busy", "识别中…");
   const base = $("#base").value.trim();
   const r = await E.detect(key, base || null);
-  if (my !== seq) return;
+  if (my !== seq || key !== $("#key").value.trim() || base !== $("#base").value.trim()) return;
   if (r.base && !base) $("#base").value = r.base;
   if (r.provider) $("#prov").value = E.PROVIDERS[r.provider] ? r.provider : "custom";
   provider = r.provider || null;
@@ -398,7 +403,8 @@ async function detectModels(autoOpen = true) {
   } else {
     status("err", r.providerName ? `${r.providerName} · 无法获取列表` : "识别失败");
     showErr(r.error + (!E.net.proxied && /浏览器无法访问/.test(r.error) ? "。可以在“服务商与地址”里换中转地址，或使用本地版 papersim-web。" : ""));
-    if (r.chat && r.chat.length) chat.load([{ title: "常用模型（未验证）", items: r.chat }], r.chat[0], false);
+    if (r.needsProvider) chat.disable("请先选择服务商");
+    else if (r.chat && r.chat.length) chat.load([{ title: "常用模型（未验证）", items: r.chat }], r.chat[0], false);
     else { chat.disable("可在下拉框里直接输入模型名"); chat.enableManual(); }
     $("#adv").open = true;
   }
@@ -407,6 +413,8 @@ async function detectModels(autoOpen = true) {
 }
 $("#key").addEventListener("input", () => {
   clearTimeout(timer);
+  ++seq;
+  chat.disable();
   if ($("#remember").checked) store.set("ps_key", $("#key").value.trim());
   timer = setTimeout(detectModels, 650);
   renderUpload();
@@ -517,19 +525,20 @@ $("#run").onclick = async () => {
   const say = async m => { log.textContent = "审阅中 · " + m; setProgress(progressValue, m); await tick(); };
 
   try {
-    const docs = [];
+    const docs = [], failures = [];
     for (let i = 0; i < files.length; i++) {
+      runAbort.signal.throwIfAborted();
       const f = files[i];
       await say(`解析文件 ${i + 1}/${files.length}：${f.name}`);
       try { docs.push(await readDoc(f, settings.keepRefs)); }
-      catch (e) { throw new Error(`读取 ${f.name} 失败：${e.message}`); }
+      catch (e) { failures.push({ name: f.name, message: e.message }); }
       setProgress(5 + 20 * (i + 1) / files.length, `已解析 ${i + 1}/${files.length} 篇论文`);
     }
     for (const d of docs) if (d.sentences.length < 3) toast(`${d.name} 提取出的文字极少，可能是扫描版图片 PDF`);
 
-    const failures = [];
     const baseTime = Date.now();
     for (let i = 0; i < docs.length; i++) {
+      const beforeUsage = { ...cli.usage };
       const basePct = 25 + 65 * (i / docs.length);
       const spanPct = 65 / docs.length;
       const startedAt = Date.now();
@@ -582,32 +591,33 @@ $("#run").onclick = async () => {
         continue;
       }
       // 每篇论文独立成一条查询记录，完成即存。runTime 倒序分配，使历史列表中同批次按上传顺序排列
+      const paperUsage = Object.fromEntries(Object.entries(cli.usage).map(([key, value]) => [key, value - (beforeUsage[key] || 0)]));
       const rec = {
         runTime: baseTime + (docs.length - 1 - i),
         batchId: String(baseTime),
         batchIndex: i + 1,
-        batchSize: docs.length,
+        batchSize: files.length,
         docs: [docs[i]],
         reviews: [rev],
         prompts: [buildGeneralPrompt(docs[i], rev, settings)],
         customPrompts: {},
         settings,
-        accountText: $("#meter").innerText,
-        usage: { ...usage },
+        accountText: `本篇 ${paperUsage.calls} 次响应 · 输入 ${paperUsage.input} · 输出 ${paperUsage.output} tokens${paperUsage.unreported ? "（部分用量未返回）" : "（以接口返回为准）"}`,
+        usage: paperUsage,
       };
       batch.push(rec);
       await saveHistory(rec);
       setProgress(basePct + spanPct, `已完成审阅：${docs[i].name}`);
     }
     if (!batch.length) throw new Error(failures[0]?.message || "所有论文均审阅失败");
-    if (failures.length) partialNote = `已完成 ${batch.length}/${docs.length} 篇，失败：${failures.map(f => f.name).join("、")}（${failures[0].message}）`;
+    if (failures.length) partialNote = `已完成 ${batch.length}/${files.length} 篇，失败：${failures.map(f => f.name).join("、")}（${failures[0].message}）`;
 
     setProgress(94, "正在整理诊断报告与修改提示词…");
     await refreshBalance(true);
     setProgress(100, partialNote || "全部论文检查与提示词生成已完成");
     completed = true;
   } catch (e) {
-    failure = e.message;
+    failure = runAbort?.signal.aborted ? "已取消本次检查" : e.message;
     last = null;
     $("#runSummary").textContent = "本次检查未完成：" + e.message;
     console.error(e);
@@ -671,7 +681,7 @@ function renderScoreBoard(rev) {
       </div>
     </div>
     ${rev.strengths?.length ? `<div class="rd-pillars">${rev.strengths.map(s => `<span class="pillar-chip" data-status="ok"><i>✓</i> 保留亮点：${esc(s)}</span>`).join("")}</div>` : ""}
-    ${rev.excerpt?.truncated ? `<p class="rd-footnote">注：原文字数较长（${rev.excerpt.totalChars} 字），已抽取首-中-尾核心区段（${rev.excerpt.keptChars} 字）完成审阅。</p>` : ""}
+    <p class="rd-footnote">${esc(reviewScope(rev))}</p>
   </div>`;
 }
 
@@ -731,6 +741,7 @@ function summaryPanel(r) {
     "检查维度": dims,
     "参考文献": s.keepRefs ? "纳入审阅" : "已截断忽略",
     "调用模型": s.model,
+    "本篇用量": r.usage ? r.accountText : "旧记录未单独计量",
     "默认提示词模式": modeLabel,
   }).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`;
 }
@@ -831,7 +842,7 @@ $("#dlJson").onclick = () => {
 $("#dlReport").onclick = () => {
   if (!last) return;
   const css = [...document.styleSheets].map(s => { try { return [...s.cssRules].map(r => r.cssText).join("\n"); } catch { return ""; } }).join("\n");
-  const body = summaryPanel(last) + `<section class="card"><h3>账户与用量</h3><pre>${esc(last.accountText || "")}</pre></section>` + last.docs.map((_, k) => paperCard(last, k)).join("");
+  const body = staticReportBody(summaryPanel(last) + `<section class="card"><h3>账户与用量</h3><pre>${esc(last.accountText || "")}</pre></section>` + last.docs.map((_, k) => paperCard(last, k)).join(""));
   const html = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>papersim 一般论文审阅报告</title><style>${css}
     .wrap{margin:0 auto!important;max-width:1200px}.prompt-modes{display:none}textarea.prompt{height:auto;min-height:360px}</style></head>
     <body><div class="wrap"><header><h1>papersim · 一般论文审阅报告</h1><span>${new Date().toLocaleString()}</span></header>${body}</div></body></html>`;
@@ -848,6 +859,7 @@ function pdfBlocks(r) {
     blocks.push(
       { heading: true, text: `${i + 1}. ${doc.name}（${rev.detectedField}）` },
       { text: `综合评分 ${rev.scores.overall}/100 · 逻辑 ${rev.scores.logic ?? "—"} · 学科知识 ${rev.scores.knowledge ?? "—"} · 结构 ${rev.scores.structure ?? "—"}` },
+      { text: reviewScope(rev) },
       { text: `总体诊断：${rev.overallAssessment}` },
     );
     for (const [arr, label, isKnow] of [[rev.logicIssues, "论证与推导逻辑问题", false], [rev.knowledgeIssues, "AI 学科知识库专业诊断", true], [rev.structureIssues, "学术结构与表达规范", false]]) {
@@ -911,6 +923,7 @@ function toRecord(r) {
     batchSize: r.batchSize || 1,
     settings: r.settings,
     accountText: r.accountText || "",
+    usage: r.usage,
     docs: r.docs.map(d => ({ name: d.name, text: d.text, sentences: d.sentences, nWords: d.nWords })),
     reviews: r.reviews,
     prompts: r.prompts,

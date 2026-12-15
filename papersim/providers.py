@@ -1,13 +1,12 @@
 """API 服务商识别与模型列表。
 
-输入 key 后：按 key 前缀猜候选服务商 → 并行请求各家 /models → 第一个返回成功的就是它。
+前缀能唯一确定服务商时自动查询模型，否则等待用户选择。
 填了 base_url 时直接查该地址。
 """
 import json
 import re
 import urllib.error
 import urllib.request
-from concurrent.futures import ThreadPoolExecutor, as_completed
 
 PROVIDERS = {
     "deepseek":    {"name": "DeepSeek",      "base": "https://api.deepseek.com/v1",
@@ -120,38 +119,28 @@ def detect(key: str, base: str = None):
     if not key:
         return {"ok": False, "error": "请先填写 API key"}
     if base:
-        cands = [(provider_for_base(base), base.rstrip("/"))]
+        p, b = provider_for_base(base), base.rstrip("/")
     else:
-        cands = [(p, PROVIDERS[p]["base"]) for p in candidates_for_key(key)]
+        candidates = candidates_for_key(key)
+        if len(candidates) != 1:
+            return {"ok": False, "needs_provider": True, "error": "请先选择服务商或填写接口地址，密钥尚未发送。"}
+        p = candidates[0]
+        b = PROVIDERS[p]["base"]
 
-    tried, found = {}, None
-    with ThreadPoolExecutor(max_workers=len(cands)) as ex:
-        futs = {ex.submit(_get_models, b, key): (p, b) for p, b in cands}
-        for f in as_completed(futs):
-            p, b = futs[f]
-            try:
-                ids = f.result()
-                if found is None or cands.index((p, b)) < cands.index(found[:2]):
-                    found = (p, b, ids)
-            except Exception as e:
-                tried[PROVIDERS.get(p, {}).get("name", p)] = _err_text(e)
-
-    if not found:
-        # 只有一个候选且服务商已知时，给出常用模型，允许手动填写
-        if len(cands) == 1 and cands[0][0] in PROVIDERS:
-            p = cands[0][0]
+    tried = {}
+    try:
+        ids = _get_models(b, key)
+    except Exception as e:
+        tried[PROVIDERS.get(p, {}).get("name", p)] = _err_text(e)
+        if p in PROVIDERS:
             info = PROVIDERS[p]
-            return {"ok": False, "provider": p, "provider_name": info["name"], "base_url": cands[0][1],
+            return {"ok": False, "provider": p, "provider_name": info["name"], "base_url": b,
                     "chat": [x for x in info["prefer"] if "/" in x or "-" in x], "embed": info.get("embed", []),
                     "other": [], "tried": tried,
                     "error": "没能获取模型列表：" + "；".join(f"{k} {v}" for k, v in tried.items()) + "。可以手动输入模型名"}
-        if base:
-            return {"ok": False, "base_url": base, "tried": tried,
-                    "error": f"无法从 {base} 获取模型列表：" + "；".join(tried.values()) + "。可以手动输入模型名"}
-        return {"ok": False, "tried": tried,
-                "error": "没有服务商接受这个 key：" + "；".join(f"{k} {v}" for k, v in tried.items())}
+        return {"ok": False, "base_url": b, "tried": tried,
+                "error": f"无法从 {b} 获取模型列表：" + "；".join(tried.values()) + "。可以手动输入模型名"}
 
-    p, b, ids = found
     chat, embed, other = classify(ids)
     info = PROVIDERS.get(p, {})
     return {"ok": True, "provider": p, "provider_name": info.get("name", "自定义"), "base_url": b,

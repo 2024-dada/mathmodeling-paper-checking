@@ -368,12 +368,12 @@ footer code{font:12px var(--mono);color:var(--cyan);background:rgba(45,226,230,.
 
   <section class="card" id="modelSettings">
     <h2><span class="n">3</span>大模型 <span class="optional">可选</span></h2>
-    <p class="desc">不填也能检测和生成提示词。填好 key 后会自动识别服务商、列出模型，并显示余额。</p>
+    <p class="desc">不填也能检测和生成提示词。普通 sk- 密钥请先选服务商。向量和防御句复核默认关闭，启用后按接口计费。</p>
     <div class="grid2">
       <div>
         <label class="f" for="key">API Key</label>
         <div class="keyrow">
-          <div class="kin"><input type="password" id="key" placeholder="sk-… 粘贴后自动识别" autocomplete="off" spellcheck="false"><button class="eye" id="eye" title="显示/隐藏" aria-label="显示或隐藏 key">◉</button></div>
+          <div class="kin"><input type="password" id="key" placeholder="普通 sk- 密钥请先选服务商" autocomplete="off" spellcheck="false"><button class="eye" id="eye" title="显示/隐藏" aria-label="显示或隐藏 key">◉</button></div>
           <span class="status" id="st"><span class="dot"></span><span id="stT">未填写</span></span>
         </div>
         <div class="errbox" id="err"></div>
@@ -405,8 +405,8 @@ footer code{font:12px var(--mono);color:var(--cyan);background:rgba(45,226,230,.
         <label class="f" style="margin-top:14px">向量模型 <span class="optional">可选</span></label>
         <div class="combo" id="cmEmbed"></div>
         <div style="margin-top:16px;display:flex;flex-direction:column;gap:10px">
-          <label class="check" id="lReview"><input type="checkbox" id="oReview" checked><span>大模型复核防御句<small>补抓词典漏掉的隐晦免责句</small></span></label>
-          <label class="check" id="lEmbed"><input type="checkbox" id="oEmbed"><span>语义改写检测<small>需要向量模型，能抓到换了说法的段落</small></span></label>
+          <label class="check" id="lReview"><input type="checkbox" id="oReview"><span>大模型复核防御句<small>可选付费，每篇每 40 句一批，发送所有提取句子</small></span></label>
+          <label class="check" id="lEmbed"><input type="checkbox" id="oEmbed"><span>语义改写检测<small>可选付费，发送被测和比对句子，同批相同句子只计算一次</small></span></label>
 
         </div>
         <div style="margin-top:14px"><button class="btn sm" id="testBtn">测试连接</button> <span class="log" id="testOut"></span></div>
@@ -459,6 +459,7 @@ footer code{font:12px var(--mono);color:var(--cyan);background:rgba(45,226,230,.
     <p class="desc">检测完成后，在这里和已选模型继续交流，根据你的具体要求定制优化提示词。按 <kbd>Ctrl+Enter</kbd> 发送。</p>
     <div id="chatMessages" class="chat-messages" aria-live="polite" aria-label="对话记录"></div>
     <div class="chat-input-row">
+      <p class="hint">续聊会发送当前结果中的提示词、最近四轮问答和本次输入，另计费用。切换记录会中断当前回复。</p>
       <textarea id="chatInput" class="chat-textarea" rows="3" placeholder="告诉模型你想怎么强化提示词，例如：重点压缩摘要篇幅到 320 词以内 / 强化灵敏度检验部分 / 改成更克制的学术期刊口吻…"></textarea>
       <button class="btn primary" id="chatSend">发送</button>
     </div>
@@ -565,8 +566,8 @@ footer code{font:12px var(--mono);color:var(--cyan);background:rgba(45,226,230,.
   <div class="appearance-footer"><button type="button" class="btn" data-reset-appearance>恢复默认</button><button type="button" class="btn primary" data-appearance-done>完成</button></div>
 </dialog>
 <script type="module" src="scene.js?v=tongji2"></script>
-<script type="module" src="app.js?v=api12"></script>
-<script type="module" src="chat.js?v=api12"></script>
+<script type="module" src="app.js?v=review14"></script>
+<script type="module" src="chat.js?v=review14"></script>
 
 <script>
 function initKaTeX() {

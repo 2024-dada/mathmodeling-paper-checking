@@ -65,3 +65,19 @@ export async function reportPdf(blocks, onPage = () => {}) {
   await finish();
   return jpegPagesToPdf(pages);
 }
+
+
+// 离线报告完整展开结果，移除依赖网页事件的交互控件。
+export function staticReportBody(markup) {
+  const report = document.createElement("div");
+  report.innerHTML = markup;
+  report.querySelectorAll("[data-folded]").forEach(el => { el.hidden = false; });
+  report.querySelectorAll("button, .prompt-toolbar, .fold-more-wrap").forEach(el => el.remove());
+  report.querySelectorAll("textarea.prompt").forEach(el => {
+    const pre = document.createElement("pre");
+    pre.style.cssText = "white-space:pre-wrap;overflow-wrap:anywhere;max-height:none";
+    pre.textContent = el.value;
+    el.replaceWith(pre);
+  });
+  return report.innerHTML;
+}

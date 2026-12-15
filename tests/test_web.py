@@ -117,12 +117,16 @@ def test_detect_bad_key(mock_api):
     assert not r["ok"] and "key 无效" in r["error"]
 
 
-def test_detect_autoprobe_picks_working(monkeypatch, mock_api):
-    monkeypatch.setitem(providers.PROVIDERS, "deepseek", {**providers.PROVIDERS["deepseek"], "base": "http://127.0.0.1:9/v1"})
-    monkeypatch.setitem(providers.PROVIDERS, "openai", {**providers.PROVIDERS["openai"], "base": mock_api})
-    monkeypatch.setattr(providers, "candidates_for_key", lambda k: ["deepseek", "openai"])
+def test_detect_ambiguous_key_stays_local(monkeypatch):
+    monkeypatch.setattr(providers, "_get_models", lambda *_: pytest.fail("密钥不应跨服务商试探"))
     r = providers.detect(GOOD_KEY)
-    assert r["ok"] and r["provider"] == "openai" and "DeepSeek" in r["tried"]
+    assert not r["ok"] and r["needs_provider"]
+
+
+def test_detect_unique_provider(monkeypatch):
+    monkeypatch.setattr(providers, "_get_models", lambda *_: ["demo-chat"])
+    r = providers.detect("sk-proj-example")
+    assert r["ok"] and r["provider"] == "openai"
 
 
 # ---------------------------------------------------------------- 网页服务

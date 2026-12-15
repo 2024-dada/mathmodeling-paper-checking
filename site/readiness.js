@@ -254,7 +254,7 @@ export function analyzeReadiness(doc, dup = null, dfn = null, opts = {}) {
   const absHasModel = MODEL_TERMS_RE.test(absText);
   const absDefHits = dfn ? dfn.hits.filter(h => h.index < (doc.summaryCutoff || absSentences.length)) : [];
   const absDisclaimers = absDefHits.filter(h => h.categories.includes("disclaimer")).length;
-  const absDefRate = dfn?.summary ?? (absSentences.length ? absDefHits.length / absSentences.length : null);
+  const absDefRate = dfn?.summary ?? (dfn && absSentences.length ? absDefHits.length / absSentences.length : null);
 
   let absScore = 0;
   if (absSentences.length > 0) {
@@ -271,7 +271,7 @@ export function analyzeReadiness(doc, dup = null, dfn = null, opts = {}) {
     absScore += absQuantCount >= 2 ? 28 : absQuantCount === 1 ? 19 : 4;
     absScore += absHasModel ? 17 : 4;
     if (absDefRate == null) {
-      absScore += 16;
+      absScore /= 0.8;
     } else {
       const over = Math.max(0, absDefRate - targetSummary);
       const defPts = Math.max(0, 20 - over * 75 - absDisclaimers * 9);
@@ -284,7 +284,7 @@ export function analyzeReadiness(doc, dup = null, dfn = null, opts = {}) {
   absScore = clamp(absScore);
 
   // 2. 立论底气与边界控制 (25%)
-  let confScore = 82;
+  let confScore = null;
   let disclaimerCount = 0;
   if (dfn) {
     disclaimerCount = dfn.hits.filter(h => h.categories.includes("disclaimer")).length;
@@ -347,13 +347,13 @@ export function analyzeReadiness(doc, dup = null, dfn = null, opts = {}) {
     },
     {
       key: "distinctiveness",
-      label: "去套话与降重",
+      label: dup ? "套话与文本相似度" : "常见套话",
       weight: 0.20,
       score: distScore,
       tone: distScore >= 80 ? "good" : distScore >= 65 ? "warn" : "bad",
       summary: dup
         ? `总重复率 ${(dup.total * 100).toFixed(1)}%（逐字 ${(dup.exact * 100).toFixed(1)}% / 改写 ${(dup.paraphrase * 100).toFixed(1)}%），常见套话 ${tmpl.total} 句`
-        : `检出常见套话 ${tmpl.total} 句（占比 ${(tmplRate * 100).toFixed(1)}%，未放比对库）`,
+        : `检出常见套话 ${tmpl.total} 句（占比 ${(tmplRate * 100).toFixed(1)}%，未检查重复率）`,
     },
     {
       key: "structure",
@@ -373,6 +373,12 @@ export function analyzeReadiness(doc, dup = null, dfn = null, opts = {}) {
     },
   ];
 
+  // 缺少防御性语言检查时，按实际可评维度重新分配权重。
+  if (confScore == null) {
+    dimensions.splice(dimensions.findIndex(d => d.key === "confidence"), 1);
+    const sum = dimensions.reduce((acc, d) => acc + d.weight, 0);
+    for (const d of dimensions) d.weight /= sum;
+  }
   const total = clamp(dimensions.reduce((acc, d) => acc + d.score * d.weight, 0));
   const info = gradeInfo(total);
 
@@ -463,6 +469,7 @@ export function analyzeReadiness(doc, dup = null, dfn = null, opts = {}) {
       bloatCount: styleDiag.bloatCount,
       bloatItems: styleDiag.bloatItems,
     },
-    notice: "自查总分按章节是否齐全、有没有数据支撑、免责多不多、套话重不重在本地自动打分，只供改稿参考，不判断数学对错或能否获奖。",
+    notice: (dfn ? "" : "未检查防御性语言，该项不计分，其余权重按比例调整。") +
+      "自查分只反映文本线索，不能判断数学对错或能否获奖。比较分数时请使用相同检查项、挡位和比对库。",
   };
 }

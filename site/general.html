@@ -212,7 +212,7 @@ textarea.prompt{width:100%;height:360px;font:12.5px/1.6 var(--mono);border:1px s
 
     <section class="card" id="detectionSettings">
       <h2><span class="n">2</span>检查维度与学科背景</h2>
-      <p class="desc">可根据论文体裁和所属学科定制审阅视角；即使不填学科，模型也会根据正文自动识别研究领域并调用对应知识库。</p>
+      <p class="desc">可根据论文体裁和所属学科定制审阅视角；即使不填学科，模型也会根据正文自动识别研究领域并依靠自身知识审阅，不联网检索外部数据库。</p>
       <div class="grid2">
         <div style="display:flex;flex-direction:column;gap:18px">
           <div>
@@ -269,7 +269,7 @@ textarea.prompt{width:100%;height:360px;font:12.5px/1.6 var(--mono);border:1px s
         <div>
           <label class="f" for="key">API Key</label>
           <div class="keyrow">
-            <div class="kin"><input type="password" id="key" placeholder="sk-… 粘贴后自动识别服务商" autocomplete="off" spellcheck="false"><button class="eye" id="eye" title="显示/隐藏" aria-label="显示或隐藏 key">◉</button></div>
+            <div class="kin"><input type="password" id="key" placeholder="普通 sk- 密钥请先选服务商" autocomplete="off" spellcheck="false"><button class="eye" id="eye" title="显示/隐藏" aria-label="显示或隐藏 key">◉</button></div>
             <span class="status" id="st"><span class="dot"></span><span id="stT">未填写</span></span>
           </div>
           <div class="errbox" id="err"></div>
@@ -354,6 +354,7 @@ textarea.prompt{width:100%;height:360px;font:12.5px/1.6 var(--mono);border:1px s
     <p class="desc">检查完成后，可在这里继续向所选模型追问某条专业问题的细节，或要求按目标期刊/导师意见进一步定制上方修改提示词。按 <kbd>Ctrl+Enter</kbd> 发送。</p>
     <div id="chatMessages" class="chat-messages" aria-live="polite" aria-label="对话记录"></div>
     <div class="chat-input-row">
+      <p class="hint">续聊会发送当前结果中的提示词、最近四轮问答和本次输入，另计费用。切换记录会中断当前回复。</p>
       <textarea id="chatInput" class="chat-textarea" rows="3" placeholder="例如：请针对第2条内生性问题补充更具体的工具变量检验改写指令 / 按硕士毕业论文盲审标准加重对实验消融部分的修改要求…"></textarea>
       <button class="btn primary" id="chatSend">发送</button>
     </div>
@@ -460,8 +461,8 @@ textarea.prompt{width:100%;height:360px;font:12.5px/1.6 var(--mono);border:1px s
 </dialog>
 
 <script type="module" src="scene.js?v=tongji2"></script>
-<script type="module" src="general-app.js?v=api12"></script>
-<script type="module" src="chat.js?v=api12"></script>
+<script type="module" src="general-app.js?v=review14"></script>
+<script type="module" src="chat.js?v=review14"></script>
 
 <script>
 function initKaTeX() {

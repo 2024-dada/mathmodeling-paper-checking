@@ -1,4 +1,4 @@
-﻿import * as E from "./engine.js?v=api12";
+﻿import * as E from "./engine.js?v=review14";
 import {
   isTongjiEndpoint,
   groupTongjiModels,
@@ -8,7 +8,7 @@ import {
   burstTongjiSakura,
 } from "./tongji.js?v=tongji2";
 import { pdfToText } from "./pdftext.js?v=score13";
-import { reportPdf } from "./reportpdf.js";
+import { reportPdf, staticReportBody } from "./reportpdf.js?v=review14";
 import { docxToText } from "./docxtext.js";
 
 const $ = s => document.querySelector(s);
@@ -251,9 +251,8 @@ function syncOpts() {
   for (const [l, i, ok] of [["#lReview", "#oReview", hasChat], ["#lEmbed", "#oEmbed", hasEmbed]]) {
     $(l).classList.toggle("disabled", !ok); $(i).disabled = !ok;
   }
-  if (hasEmbed && !$("#oEmbed")._touched) $("#oEmbed").checked = true;
 }
-$("#oEmbed").onchange = e => e.target._touched = true;
+
 
 /* ---------------- 余额与消耗 ---------------- */
 let provider = null, balance = null, balBusy = false, lastBalAt = 0, balancePromise = null;
@@ -339,22 +338,25 @@ let usage = { calls: 0, input: 0, output: 0, cached: 0, embed: 0 }, costByBalanc
 const fmtN = n => n.toLocaleString("en-US");
 function estimate(u) {
   const pi = parseFloat($("#pIn").value), po = parseFloat($("#pOut").value);
-  if (isNaN(pi) && isNaN(po)) return null;
+  if (u.unreported || (!u.input && !u.output) ||
+      (u.input && !(pi >= 0)) || (u.output && !(po >= 0))) return null;
   return ((u.input * (pi || 0)) + (u.output * (po || 0))) / 1e6;
 }
 function showUsage(u) {
   usage = u;
   $("#useS").textContent = `${u.calls} 次调用 · 输入 ${fmtN(u.input)} · 输出 ${fmtN(u.output)} tokens` + (u.cached ? ` · 缓存命中 ${fmtN(u.cached)}` : "") + (u.embed ? ` · 向量 ${fmtN(u.embed)}` : "");
+  if (u.unreported) $("#useS").textContent += ` · ${u.unreported} 次未返回用量，统计不完整`;
   const est = estimate(u), cur = $("#pCur").value;
   if (costByBalance) { $("#costV").textContent = money(costByBalance.amount, costByBalance.currency); $("#costS").textContent = "按本轮检测开始以来的余额差计算（含续聊）" + (est != null ? ` · 按单价估算 ${money(est, cur)}` : ""); }
-  else if (est != null) { $("#costV").textContent = "≈ " + money(est, cur); $("#costS").textContent = "按你填的单价估算"; }
+  else if (est != null) { $("#costV").textContent = "≈ " + money(est, cur); $("#costS").textContent = "按填写的对话单价估算，不含向量费用"; }
+  else if (u.unreported || u.embed) { $("#costV").textContent = "—"; $("#costS").textContent = "用量不完整或涉及向量费用，请查看服务商账单"; }
   else if (u.calls) { $("#costV").textContent = "—"; $("#costS").textContent = "在“服务商、地址与单价”里填写单价即可估算金额"; }
   saveBilling(); snapshotAccount();
   if (detecting && u.calls && Date.now() - lastBalAt > 8000 && balance) refreshBalance(true);   // 运行中顺带刷新余额
 }
 
 function snapshotAccount() {
-  if (last) { last.accountText = $("#meter").innerText; last.usage = { ...usage }; }
+  if (last && !last.fromHistory) { last.accountText = $("#meter").innerText; last.usage = { ...usage }; }
 }
 function stopBillingPolls() { billingGeneration++; billingTimers.forEach(clearTimeout); billingTimers = []; }
 async function settleBilling(before, previousCost, generation) {
@@ -393,6 +395,7 @@ function persistEndpoint() {
 }
 
 async function detectModels(autoOpen = true) {
+  clearTimeout(timer);
   const key = $("#key").value.trim(), my = ++seq;
   showErr("");
   if (!key) { status("", "未填写"); chat.disable(); embed.disable(); syncOpts(); provider = null; syncQuickProv(); refreshBalance(); return; }
@@ -400,7 +403,7 @@ async function detectModels(autoOpen = true) {
   status("busy", "识别中…");
   const base = $("#base").value.trim();
   const r = await E.detect(key, base || null);
-  if (my !== seq) return;
+  if (my !== seq || key !== $("#key").value.trim() || base !== $("#base").value.trim()) return;
   if (r.base && !base) $("#base").value = r.base;
   if (r.provider) $("#prov").value = E.PROVIDERS[r.provider] ? r.provider : "custom";
   provider = r.provider || null; balance = null;
@@ -422,7 +425,9 @@ async function detectModels(autoOpen = true) {
   } else {
     status("err", r.providerName ? `${r.providerName} · 无法获取列表` : "识别失败");
     showErr(r.error + (!E.net.proxied && /浏览器无法访问/.test(r.error) ? "。可以在“服务商与地址”里换中转地址，或使用本地版 papersim-web。" : ""));
-    if (r.chat && r.chat.length) chat.load([{ title: "常用模型（未验证）", items: r.chat }], r.chat[0], false);
+    embed.disable();
+    if (r.needsProvider) chat.disable("请先选择服务商");
+    else if (r.chat && r.chat.length) chat.load([{ title: "常用模型（未验证）", items: r.chat }], r.chat[0], false);
     else { chat.disable("可在下拉框里直接输入模型名"); chat.enableManual(); }
     $("#adv").open = true;
   }
@@ -430,6 +435,9 @@ async function detectModels(autoOpen = true) {
 }
 $("#key").addEventListener("input", () => {
   clearTimeout(timer);
+  ++seq;
+  chat.disable();
+  embed.disable(); syncOpts();
   if ($("#remember").checked) store.set("ps_key", $("#key").value.trim());
   timer = setTimeout(detectModels, 650);
 });
@@ -508,7 +516,7 @@ $("#run").onclick = async () => {
   costByBalance = null; showUsage({ calls: 0, input: 0, output: 0, cached: 0, embed: 0 });
   $("#costV").textContent = "—"; $("#costS").textContent = "本次尚未产生 API 消耗";
   log.style.color = "";
-  let completed = false, failure = null, before = null, useLLM = false;
+  let completed = false, partial = false, failure = null, before = null, useLLM = false;
   lockDetection(true);
   const say = async m => { log.textContent = "检测中 · " + m; setProgress(progressValue, m); await tick(); };
   try {
@@ -533,6 +541,7 @@ $("#run").onclick = async () => {
     }
     for (const d of got.papers) if (d.sentences.length < 3) toast(`${d.name} 几乎没抽出文字，可能是扫描版 PDF`);
     useLLM = configuredClient && (settings.review || settings.apply || settings.semantic || settings.logic || settings.hallucination || settings.polish);
+    if (!useLLM || !(settings.logic || settings.hallucination || settings.review || settings.polish)) settings.model = "未使用";
     if (useLLM) {
       costByBalance = null;
       $("#costV").textContent = "…"; $("#costS").textContent = "运行中，实时统计";
@@ -547,13 +556,14 @@ $("#run").onclick = async () => {
         llmEmbed: settings.semantic, apply: settings.apply, logic: settings.logic, hallucination: settings.hallucination, polish: settings.polish,
       }
     });
+    partial = res.audits.some(a => a?.error) || res.dfn.some(f => f?.reviewError);
     setProgress(92, "正在整理检测结果…");
     last = { ...res, runTime: Date.now(), corpusDocs: got.corpus, excludeDocs: got.exclude, settings, lex, targets: [E.LEVELS[settings.level - 1].summary, E.LEVELS[settings.level - 1].body] };
     if (useLLM) { await say("自动更新余额与消耗…"); await settleBilling(before, null, billingGeneration); }
     snapshotAccount();
     showResults(last);
     saveHistory(last);
-    setProgress(100, "全部检测与报告整理已完成"); completed = true;
+    setProgress(100, partial ? "部分检查未完成，请查看对应论文说明" : "全部检测与报告整理已完成"); completed = true;
   } catch (e) {
     failure = e.message; last = null;
     if (useLLM) await settleBilling(before, null, billingGeneration).catch(err => console.error(err));
@@ -561,7 +571,7 @@ $("#run").onclick = async () => {
     console.error(e);
   } finally {
     lockDetection(false); render();
-    if (completed) { log.textContent = "检测完成"; $("#progressState").textContent = "检测完成"; }
+    if (completed) { log.textContent = partial ? "部分检查未完成，已保留有效结果" : "检测完成"; $("#progressState").textContent = partial ? "部分完成" : "检测完成"; }
     else {
       $("#progressState").textContent = "检测未完成，可重新检测";
       $("#runProgress").classList.add("failed");
@@ -608,18 +618,13 @@ function buildCardPrompt(r, k, modeId) {
   const [tS, tB] = r.targets || [0.10, 0.08];
   const rd = getReadiness(r, k);
   let txt = E.buildPrompt(r.docs[k], r.dup?.[k], r.dfn?.[k], r.lex, { level: r.settings?.level ?? 5, targetSummary: tS, targetBody: tB, embedText: !!r.settings?.embedText, mode: modeId, readiness: rd });
-  const audit = r.audits?.[k];
-  if (audit) {
-    const notes = ["\n\n## 专项检查待复核清单（风险提示，不是真伪鉴定）"];
-    for (const kind of ["logic", "hallucination"]) for (const item of audit[kind] || []) notes.push(`- 原文：${item.quote}\n疑点：${item.issue}\n建议：${item.suggestion}（${item.status}）`);
-    txt += notes.join("\n");
-  }
+  txt += E.auditNotes(r.audits?.[k]);
   return txt;
 }
 function readinessPanel(rd) {
   if (!rd) return "";
   const icon = { ok: "✓", partial: "◐", missing: "○" };
-  return `<section class="readiness-board" aria-label="数模论文五维自查评分卡">
+  return `<section class="readiness-board" aria-label="数模论文自查评分卡">
     <div class="rd-top">
       <div class="rd-score-box">
         <div class="rd-ring" data-tone="${esc(rd.tone)}" style="--pct:${rd.total}"><div class="rd-ring-inner"><b>${rd.total}</b><small>/ 100</small></div></div>
@@ -646,11 +651,12 @@ function paperCard(r, k) {
   const tabs = [["prompt", r.settings.polish ? "学术润色指导提示词" : "优化提示词"], ...(f ? [["defs", `防御句 ${f.hits.length}`]] : []), ...(d ? [["pairs", `相似句 ${d.pairs.length}`], ["full", "重复高亮"]] : [])];
   return `<section class="card paper" data-k="${k}">
     <h3>${esc(doc.name)}</h3><div class="meta">${doc.nWords} 词 · ${doc.sentences.length} 句</div>
+    ${f?.reviewError ? `<p class="audit-error">防御句复核未完成：${esc(f.reviewError)}</p>` : ""}
     <div class="metrics">${dupBox}${defBox}</div>${readinessPanel(getReadiness(r, k))}${auditPanel(r.audits?.[k])}${writingPanel(r.writing?.[k])}
     <div class="tabs">${tabs.map(([id, t], i) => `<button data-t="${id}" class="${i ? "" : "on"}">${t}</button>`).join("")}</div>
     <div class="pane on" data-p="prompt">${r.settings.polish ? '<p class="hint">已结合三套资料生成论文专属指导。复制本提示词并另附原文交给模型执行；正文未被修改。支持在下方继续对话完善指导，或随报告导出 PDF。</p><div class="acts"><button class="btn sm cp">复制提示词</button><button class="btn sm dl">下载 .md</button></div>' : `<div class="prompt-toolbar"><div class="prompt-modes" role="group" aria-label="切换提示词改稿重点">${E.PROMPT_MODES.map(m => `<button type="button" class="prompt-mode-pill${(r.cardModes?.[k] || r.settings?.promptMode || "comprehensive") === m.id ? " on" : ""}" data-pm="${esc(m.id)}" title="${esc(m.desc)}">${esc(m.label)}</button>`).join("")}</div><div class="acts" style="margin:0"><button class="btn sm cp">复制提示词</button><button class="btn sm dl">下载 .md</button></div></div>`}<textarea class="prompt" readonly>${esc(p)}</textarea></div>
     ${f ? `<div class="pane" data-p="defs">${f.hits.length ? (() => { const sh = [...f.hits].sort((a, b) => b.score - a.score); const renderHit = (h, idx) => `<div class="sent"${idx >= FOLD_LIMIT ? ' data-folded="defs" hidden' : ""}><div class="t">${h.index < doc.summaryCutoff ? "摘要 ★" : "正文"} · ${h.categories.map(c => cats[c].label).join("、")} · 得分 ${h.score}</div>${highlightDef(h.text, h.matches)}</div>`; return sh.map(renderHit).join("") + (sh.length > FOLD_LIMIT ? `<div class="fold-more-wrap"><button type="button" class="btn sm" data-expand-list="defs">展开其余 ${sh.length - FOLD_LIMIT} 条防御句 ↓</button></div>` : ""); })() : `<div class="none">没有检出防御性句</div>`}
-      ${f.llmHits.length ? `<div class="hint" style="margin-top:12px">大模型额外判定的防御句：</div>` + f.llmHits.map(h => `<div class="sent"><div class="t">${esc(h.category)}</div>${esc(h.text)}</div>`).join("") : ""}</div>` : ""}
+      ${f.llmHits.length ? `<div class="hint" style="margin-top:12px">大模型独立判定的防御句：</div>` + f.llmHits.map(h => `<div class="sent"><div class="t">${esc(h.category)}</div>${esc(h.text)}</div>`).join("") : ""}</div>` : ""}
     ${d ? `<div class="pane" data-p="pairs">${d.pairs.length ? d.pairs.map(([s, a, src, b], idx) => `<div class="pair"${idx >= FOLD_LIMIT ? ' data-folded="pairs" hidden' : ""}><span class="s">${pct(s, 0)}</span> · 来源 ${esc(src)}<br>本文：${esc(a)}<br>来源：${esc(b)}</div>`).join("") + (d.pairs.length > FOLD_LIMIT ? `<div class="fold-more-wrap"><button type="button" class="btn sm" data-expand-list="pairs">展开其余 ${d.pairs.length - FOLD_LIMIT} 条相似句 ↓</button></div>` : "") : `<div class="none">没有相似句</div>`}</div>
       <div class="pane" data-p="full"><div class="legend"><span><i style="background:rgba(255,60,142,.6)"></i>逐字重复</span><span><i style="background:rgba(255,176,0,.55)"></i>改写相似</span><span><i style="background:rgba(143,92,255,.5)"></i>赛题原文</span></div><div class="fulltext">${highlightDup(doc.text, d.spans)}</div></div>` : ""}
   </section>`;
@@ -668,13 +674,13 @@ function writingPanel(summary) {
 }
 function auditPanel(audit) {
   if (!audit) return "";
-  return `<section class="paper-audits">${audit.error ? `<p class="audit-error">专项检查没有完成：${esc(audit.error)}。其他检测结果不受影响，可以重新检测再试。</p>` : ""}${[["logic", "论文逻辑检查"], ["hallucination", "幻觉风险 · 待核实"]].filter(([key]) => audit[key] !== null).map(([key, label]) => `<h4>${label}</h4><p class="hint">${key === "hallucination" ? "依据论文内容提出的核查线索，未联网核实，不能据此断定事实或文献虚假。处理要求已写入优化提示词。" : "模型提出的逻辑疑点，需要结合公式、数据与上下文复核。处理要求已写入优化提示词。"}</p>${audit[key].length ? audit[key].map(item => `<article class="sent"><div class="t">${({high:"优先核查",medium:"建议核查",low:"补充说明"})[item.severity]} · ${esc(item.status)}</div><blockquote>${esc(item.quote)}</blockquote><p>${esc(item.issue)}</p></article>`).join("") : '<p class="none">未发现能定位到原文的风险项；不代表已完成正确性验证。</p>'}`).join("")}${audit.rejected ? `<p class="hint">模型另有 ${audit.rejected} 条输出无法定位原文或缺少必要信息，未作为检查结论。</p>` : ""}</section>`;
+  return `<section class="paper-audits">${audit.error ? `<p class="audit-error">专项检查没有完成：${esc(audit.error)}。其他检测结果不受影响，可以重新检测再试。</p>` : ""}${[["logic", "论文逻辑检查"], ["hallucination", "幻觉风险 · 待核实"]].filter(([key]) => audit[key] !== null).map(([key, label]) => `<h4>${label}</h4><p class="hint">${key === "hallucination" ? "依据论文内容提出的核查线索，未联网核实，不能据此断定事实或文献虚假。处理要求已写入优化提示词。" : "模型提出的逻辑疑点，需要结合公式、数据与上下文复核。处理要求已写入优化提示词。"}</p>${audit[key].length ? audit[key].map(item => `<article class="sent"><div class="t">${({high:"优先核查",medium:"建议核查",low:"补充说明"})[item.severity]} · ${esc(item.status)}</div><blockquote>${esc(item.quote)}</blockquote><p>${esc(item.issue)}</p><p>建议：${esc(item.suggestion)}</p></article>`).join("") : '<p class="none">未发现能定位到原文的风险项；不代表已完成正确性验证。</p>'}`).join("")}${audit.rejected ? `<p class="hint">模型另有 ${audit.rejected} 条输出无法定位原文或缺少必要信息，未作为检查结论。</p>` : ""}</section>`;
 }
 function summaryPanel(r) {
   const s = r.settings;
   return `<h3>本次检测参数</h3><dl class="summary-grid">${Object.entries({
     "被测论文": r.docs.length + " 篇", "比对库": s.corpus + " 篇", "赛题原文": s.exclude + " 篇",
-    "检测内容": ({dup:"重复率",def:"防御性语言",none:"仅模型专项检查"})[s.mode] || "全部", "防御率挡位": s.level,
+    "检测内容": ({dup:"重复率",def:"防御性语言",none:"仅模型专项检查"})[s.mode] || "重复率和防御性语言", "防御率挡位": s.level,
     "摘要 / 正文目标": r.targets.map(x => pct(x,0)).join(" / "), "改写相似阈值": s.threshold, "提示词侧重": (E.PROMPT_MODES.find(m => m.id === s.promptMode)?.label) || "全面优化",
     "对话模型": s.model,
     "防御句复核": s.review ? "开启" : "关闭", "语义检测": s.semantic ? "开启" : "关闭",
@@ -736,7 +742,7 @@ $("#dlJson").onclick = () => {
 $("#dlReport").onclick = () => {
   if (!last) return;
   const css = [...document.styleSheets].map(s => { try { return [...s.cssRules].map(r => r.cssText).join("\n"); } catch (e) { return ""; } }).join("\n");
-  const body = summaryPanel(last) + `<section class="card"><h3>账户与用量</h3><pre>${esc(last.accountText)}</pre></section>` + last.docs.map((_, k) => paperCard(last, k)).join("");
+  const body = staticReportBody(summaryPanel(last) + `<section class="card"><h3>账户与用量</h3><pre>${esc(last.accountText)}</pre></section>` + last.docs.map((_, k) => paperCard(last, k)).join(""));
   const html = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>papersim 报告</title><style>${css}
     .wrap{margin:0 auto!important;max-width:1200px}.pane{display:block!important;margin-bottom:16px}.tabs{display:none}textarea.prompt{height:auto;min-height:300px}.fulltext,.md{max-height:none}</style></head>
     <body><div class="wrap"><header><h1>papersim 报告</h1><span class="sub">${new Date().toLocaleString()}</span></header>${body}</div></body></html>`;
@@ -756,7 +762,7 @@ function pdfBlocks(r) {
     if(quality){blocks.push({heading:true,text:'语言质量 · '+(quality.total==null?'全文总分暂不可用':quality.total+' / 100')},{text:quality.coverage.label});blocks.push({text:quality.notice});}
     blocks.push({ heading: true, text: `${i + 1}. ${doc.name}` }, { text: `${doc.nWords} 词 / ${doc.sentences.length} 句` });
     const rd = getReadiness(r, i);
-    if (rd) blocks.push({ text: `数模自查就绪度：${rd.total} / 100（${rd.grade} · ${rd.label}）｜` + rd.dimensions.map(x => `${x.label} ${x.score}`).join(" · ") });
+    if (rd) blocks.push({ text: rd.notice }, { text: `数模自查就绪度：${rd.total} / 100（${rd.grade} · ${rd.label}）｜` + rd.dimensions.map(x => `${x.label} ${x.score}`).join(" · ") });
     if (d) {
       blocks.push({ text: `总重复率 ${pct(d.total)}；逐字 ${pct(d.exact)}；改写 ${pct(d.paraphrase)}；赛题引用 ${pct(d.excluded)}` });
       Object.entries(d.bySource).forEach(([name, rate]) => blocks.push({ text: `来源：${name} / ${pct(rate)}` }));
@@ -765,9 +771,12 @@ function pdfBlocks(r) {
       blocks.push({ text: `防御性语言率 ${pct(f.rate)}；摘要 ${pct(f.summary)}；正文 ${pct(f.body)}；强度 ${f.intensity.toFixed(2)} 分/千词；大模型复核 ${pct(f.llmRate)}` });
       Object.entries(f.byCategory).forEach(([key, rate]) => blocks.push({ text: `${r.lex.categories[key].label}：${pct(rate)}` }));
     }
+    if (f?.reviewError) blocks.push({ text: "防御句复核未完成：" + f.reviewError });
+    if (r.audits?.[i]?.error) blocks.push({ text: "专项检查未完成：" + r.audits[i].error });
+    if (r.audits?.[i]?.rejected) blocks.push({ text: `已排除 ${r.audits[i].rejected} 条无法核对的输出` });
     for (const [kind, label] of [["logic", "论文逻辑检查"], ["hallucination", "幻觉风险检查 · 未联网核实"]]) {
       const items = r.audits?.[i]?.[kind];
-      if (items) { blocks.push({ heading: true, text: label }); if (!items.length) blocks.push({ text: "未发现可定位风险，不代表已验证正确性。" }); items.forEach(item => blocks.push({ text: `原文：${item.quote}\n疑点：${item.issue}（${item.status}）` })); }
+      if (items) { blocks.push({ heading: true, text: label }); if (!items.length) blocks.push({ text: "未发现可定位风险，不代表已验证正确性。" }); items.forEach(item => blocks.push({ text: `原文：${item.quote}\n疑点：${item.issue}（${item.status}）\n建议：${item.suggestion}` })); }
     }
     if (f?.hits.length) blocks.push({ heading: true, text: "防御性语言与依据" });
     f?.hits.forEach(h => blocks.push({ text: `第 ${h.index + 1} 句 / 得分 ${h.score} / ${h.categories.map(c => r.lex.categories[c].label).join("、")}
@@ -816,9 +825,9 @@ async function histAll() { return (await idbReq((await histStore("readonly")).ge
 
 function toRecord(r) {
   return {
-    time: r.runTime || Date.now(), settings: r.settings, targets: r.targets, accountText: r.accountText || "",
+    time: r.runTime || Date.now(), settings: r.settings, targets: r.targets, usage: r.usage, accountText: r.accountText || "",
     docs: r.docs.map(d => ({ name: d.name, text: d.text, sentences: d.sentences, summaryCutoff: d.summaryCutoff, nWords: d.nWords, sourceText: d.sourceText, sourceFormat: d.sourceFormat, extraction: d.extraction })),
-    dup: r.dup, dfn: r.dfn, readiness: r.readiness || null, audits: r.audits || null, writing: r.writing || null, prompts: r.prompts,
+    dup: r.dup, dfn: r.dfn, readiness: r.readiness || null, audits: r.audits || null, writing: r.writing || null, prompts: r.prompts, cardModes: r.cardModes || {},
   };
 }
 async function saveHistory(r) {
@@ -878,6 +887,7 @@ window.addEventListener("papersim:prompt-updated", async e => {
     const rec = all.find(x => x.time === runId);
     if (rec && rec.prompts && index < rec.prompts.length) {
       rec.prompts[index] = newPrompt;
+      if (last?.cardModes) rec.cardModes = { ...last.cardModes };
       await idbReq((await histStore("readwrite")).put(rec));
     }
   } catch (err) { console.error("同步更新历史提示词失败", err); }
