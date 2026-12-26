@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>papersim · 一般论文检查</title>
-<meta name="description" content="一般学术论文检查附站：审阅论证逻辑，调用所选大模型自身学科知识库诊断专业问题，并生成可执行的专项修改提示词。">
+<meta name="description" content="按论文类型检查论证、学科概念和表达，查看原文依据与修改建议。审阅需连接所选服务商。">
 <meta name="theme-color" content="#0d0b1e">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%224%22 fill=%22%230d0b1e%22/%3E%3Ctext x=%2216%22 y=%2222%22 font-size=%2215%22 font-weight=%22900%22 text-anchor=%22middle%22 fill=%22%232de2e6%22 font-family=%22sans-serif%22%3Eps%3C/text%3E%3C/svg%3E">
 <style>
@@ -133,7 +133,8 @@ textarea.prompt{width:100%;height:360px;font:12.5px/1.6 var(--mono);border:1px s
 <link rel="stylesheet" href="appearance.css?v=tongji3">
 <link rel="stylesheet" href="noir.css?v=tongji2">
 <link rel="stylesheet" href="scene.css?v=tongji2">
-<script src="appearance.js?v=tongji1"></script>
+<link rel="stylesheet" href="desk.css?v=1">
+<script src="appearance.js?v=desk1"></script>
 
 <!-- KaTeX: LaTeX 公式渲染 -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
@@ -148,95 +149,98 @@ textarea.prompt{width:100%;height:360px;font:12.5px/1.6 var(--mono);border:1px s
 <div class="toast" id="toast" role="status"></div>
 
 <aside class="workspace-nav" aria-label="工作台导航">
-  <a class="workspace-brand" href="#top">papersim<small>一般论文审阅附站</small></a>
+  <a class="workspace-brand" href="#top">papersim<small>一般论文审阅</small></a>
   <div class="site-switch" aria-label="站点切换">
     <a href="index.html">数模自查</a>
     <a href="general.html" class="on" aria-current="page">一般论文</a>
   </div>
-  <div><p class="nav-caption">WORKSPACE / 审阅流程</p><nav>
-    <a href="#upload" aria-current="location"><span>01</span>放入论文</a>
+  <div><p class="nav-caption">审阅步骤</p><nav>
+    <a href="#upload" aria-current="location"><span>01</span>添加论文</a>
     <a href="#detectionSettings"><span>02</span>检查与学科</a>
     <a href="#modelSettings"><span>03</span>模型与服务商</a>
-    <a href="#results"><span>04</span>问题与提示词</a>
+    <a href="#results"><span>04</span>审阅结果</a>
     <a href="#chatSection" id="navChat" hidden><span>05</span>对话完善</a>
-    <a href="#history"><span>06</span>最近查询</a>
+    <a href="#history"><span>↶</span>最近记录</a>
   </nav></div>
   <div class="nav-bottom">
     <button class="btn concise-trigger" type="button" data-toggle-concise aria-pressed="false">▤ <span data-concise-label>简洁模式</span></button>
-    <button class="btn appearance-trigger" type="button" data-open-appearance aria-haspopup="dialog">◐ 界面与画质</button>
-    <p>本地解析论文文本。<br>调用所选模型审阅逻辑并对照学科知识库。</p>
+    <button class="btn appearance-trigger" type="button" data-open-appearance aria-haspopup="dialog">◐ 外观设置</button>
+    <p>最近 10 条记录保存在此浏览器。公共电脑上用完请清空历史。</p>
   </div>
 </aside>
 
 <div class="wrap" id="top">
   <header>
     <h1 class="logo">papersim</h1>
-    <span class="tagline">一般论文检查附站：<b>论证逻辑审阅</b>、<b>AI 学科知识库专业诊断</b>与专项修改提示词</span>
     <div class="header-tools">
-      <a class="gh subsite-link" href="index.html" title="返回数学建模论文自查主站">← 数模论文自查</a>
+      <a class="gh subsite-link" href="index.html" title="返回数学建模论文自查主站">数模自查</a>
       <button class="btn concise-trigger" type="button" data-toggle-concise aria-pressed="false" title="收起横幅与次要说明，聚焦核心检查流程">▤ <span data-concise-label>简洁模式</span></button>
-      <button class="btn appearance-trigger" type="button" data-open-appearance aria-haspopup="dialog">◐ 界面与画质</button>
+      <button class="btn appearance-trigger" type="button" data-open-appearance aria-haspopup="dialog">◐ 外观设置</button>
       <a class="gh" href="https://github.com/2024-dada/mathmodeling-paper-checking" target="_blank" rel="noopener">GitHub</a>
     </div>
   </header>
 
+  <nav class="mobile-links" aria-label="快速跳转">
+    <a href="#upload">论文</a><a href="#detectionSettings">检查项</a><a href="#modelSettings">模型</a><a href="#results" hidden>结果</a><a href="#history">记录</a>
+  </nav>
   <section class="hero">
-    <div class="eyebrow">PAPERSIM / GENERAL ACADEMIC REVIEW</div>
-    <h2>审清逻辑链条。<br><em>对照学科知识库。</em></h2>
-    <p>适用于期刊会议论文、毕业学位论文、课程论文与文献综述。<br>既逐句定位推理论证漏洞，也调动所选模型自身的学科理论与方法论知识库，给出问题诊断与可直接执行的修改提示词。</p>
-    <div class="hero-actions">
-      <a class="btn primary" href="#upload">放入论文开始检查 ↘</a>
-      <a class="btn" href="index.html">切换到数模自查主站</a>
-    </div>
-    <div class="hero-caption">01 / 论证逻辑闭环　　02 / 学科知识库专业纠偏　　03 / 可定制修改提示词</div>
+    <h2>一般论文审阅</h2>
+    <p>核对论据、专业概念和章节安排，逐条查看原文与修改建议。</p>
+    <button type="button" class="guide-link" data-example>查看审阅示例 ↗</button>
+    <a class="guide-link" href="#history">最近记录 ↓</a>
+    <div class="engraving" aria-hidden="true"></div>
   </section>
-
-  <div class="notice" id="notice">论文文件只在你的浏览器本地解析提取文本，不会经过第三方后台；开始检查后，提取出的文本与 API Key 由浏览器直接发给你所选的大模型服务商。</div>
-
   <div id="analysisInputs">
+
     <section class="card" id="upload">
-      <h2><span class="n">1</span>放入待检查论文</h2>
-      <p class="desc">支持拖入单个或多个文件/文件夹，涵盖 PDF、DOCX、TXT、MD、TEX。每一篇论文都会独立进行逻辑与学科知识库审阅，并生成对应的修改提示词。</p>
-      <div class="zone" id="paperZone" tabindex="0">
-        <div class="zt">待检查论文（可多篇批量）</div>
-        <div class="zh">期刊/会议投稿稿件、本硕博毕业论文、课程论文、开题或综述草稿</div>
+    <div class="upload-heading">
+      <h2><span class="n">1</span>添加论文</h2>
+      <button type="button" class="btn sm" data-paste>粘贴正文</button>
+    </div>
+    <p class="desc">支持 PDF、DOCX、TXT、MD、TEX。扫描件请先识别文字。</p>
+    <div class="zone" id="paperZone" tabindex="0">
+        <div class="zt">待审论文</div>
+        <div class="zh">可以一次添加多篇，每篇单独生成报告</div>
         <div class="chips"></div>
         <div class="empty"><b>＋</b>把论文拖到这里，或点击选择文件</div>
       </div>
       <label class="check" style="margin-top:12px">
         <input type="checkbox" id="keepRefs" checked>
-        <span>保留文末参考文献列表一并审阅<small>便于模型结合自身知识库核查引文脉络、经典文献遗漏或正文引用与文献表不符的问题</small></span>
+        <span>保留文末参考文献列表一并审阅<small>可对照正文和文末条目。文献是否真实仍需查原始出处。</small></span>
       </label>
       <input type="file" id="picker" multiple accept=".pdf,.docx,.txt,.md,.tex" hidden>
-    </section>
+      <div class="notice" id="notice">文件在本地解析。开始审阅后，提取的文字会发送给你选择的模型服务商。</div>
+    <div id="nextStep" hidden></div>
+  </section>
 
     <section class="card" id="detectionSettings">
       <h2><span class="n">2</span>检查维度与学科背景</h2>
-      <p class="desc">可根据论文体裁和所属学科定制审阅视角；即使不填学科，模型也会根据正文自动识别研究领域并依靠自身知识审阅，不联网检索外部数据库。</p>
+      <p class="desc">选好论文类型后，可填写具体方向，例如“明清小说中的正统观”。留空时根据正文判断。</p>
       <div class="grid2">
         <div style="display:flex;flex-direction:column;gap:18px">
           <div>
             <label class="f" for="paperType">论文类型</label>
             <select id="paperType">
-              <option value="general">通用学术论文（期刊 / 会议）</option>
-              <option value="tongji_thesis">🌸 同济大学学位 / 毕设论文（专享规范）</option>
-              <option value="thesis">学位 / 毕业论文（本硕博通用）</option>
-              <option value="course">课程论文 / 研究调研报告</option>
-              <option value="review">文献综述 / 理论述评</option>
+              <option data-guide="检查研究问题、方法和结论能否相互对应。投稿前请另核对目标期刊的格式要求。" value="general">通用学术论文（期刊 / 会议）</option>
+              <option data-guide="重点检查图表单位、实验对照和章节衔接。格式要求以院系最新模板为准。" value="tongji_thesis">同济大学学位 / 毕设论文</option>
+              <option data-guide="对照各章的研究问题、工作量和结论，检查符号、术语与图表编号。" value="thesis">学位 / 毕业论文（本硕博通用）</option>
+              <option data-guide="结合课程主题检查材料出处和个人分析。读书报告可在研究方向中注明作品和版本。" value="course">课程论文 / 研究调研报告</option>
+              <option data-guide="比较不同研究的观点和证据，检查分类依据及遗漏的争议。请另行核实文献覆盖范围。" value="review">文献综述 / 理论述评</option>
             </select>
+            <div class="hint" id="typeGuide" aria-live="polite"></div>
           </div>
           <div>
             <label class="f" for="discipline">学科领域 / 研究方向提示 <span class="optional">可选</span></label>
-            <input type="text" id="discipline" placeholder="留空自动识别；也可填如：深度学习、金融计量、民商法、临床医学…">
-            <div class="hint">填写具体二级学科或细分方向，有助于模型更精准地调动该领域的定理前提、实证规范与标准基线知识。</div>
+            <input type="text" id="discipline" placeholder="例如：明清小说、面板数据分析">
+            <div class="hint">填写研究对象或具体方法即可。多篇论文共用这一设置，跨学科时建议留空。</div>
           </div>
           <div>
             <label class="f">修改提示词侧重（出结果后也能随时切换）</label>
             <div class="prompt-mode-select" role="radiogroup" aria-label="修改提示词侧重">
-              <label class="pm-option"><input type="radio" name="promptMode" value="comprehensive" checked><span><b>全面深度修稿</b><small>逻辑漏洞修复 + 学科知识纠偏 + 论证结构优化</small></span></label>
-              <label class="pm-option"><input type="radio" name="promptMode" value="logic_first"><span><b>主攻逻辑闭环</b><small>集中消除推导缺步、因果跳跃与前后矛盾</small></span></label>
-              <label class="pm-option"><input type="radio" name="promptMode" value="domain_rigor"><span><b>强化专业深度</b><small>聚焦概念定义、方法适用前提与实验/实证严谨度</small></span></label>
-              <label class="pm-option"><input type="radio" name="promptMode" value="rebuttal_ready"><span><b>审稿人视角防卫</b><small>模拟同行评审尖锐质疑，预先补齐证据与边界</small></span></label>
+              <label class="pm-option"><input type="radio" name="promptMode" value="comprehensive" checked><span><b>综合修改</b><small>按影响大小处理论证、概念和结构问题</small></span></label>
+              <label class="pm-option"><input type="radio" name="promptMode" value="logic_first"><span><b>梳理论证</b><small>集中消除推导缺步、因果跳跃与前后矛盾</small></span></label>
+              <label class="pm-option"><input type="radio" name="promptMode" value="domain_rigor"><span><b>核对专业依据</b><small>聚焦概念定义、方法适用前提与实验/实证严谨度</small></span></label>
+              <label class="pm-option"><input type="radio" name="promptMode" value="rebuttal_ready"><span><b>准备答辩</b><small>列出评审可能追问的证据与适用条件</small></span></label>
             </div>
           </div>
         </div>
@@ -246,15 +250,15 @@ textarea.prompt{width:100%;height:360px;font:12.5px/1.6 var(--mono);border:1px s
           <div class="inspection-options" id="mode">
             <label class="check">
               <input type="checkbox" data-check="logic" checked>
-              <span>论证与推导逻辑检查<small>检查论点-论据链条、前提假设与结论是否脱节、因果跳跃（相关当因果）、推导缺步、实验/实证与结论闭环，以及前后数据或概念自相矛盾，逐条定位原文依据</small></span>
+              <span>论证逻辑<small>检查前提是否成立、推导是否缺步，结论有没有超出证据。</small></span>
             </label>
             <label class="check">
               <input type="checkbox" data-check="knowledge" checked>
-              <span>AI 学科知识库专业诊断<small>调用所选模型自身的学科理论知识库、公式/定理/统计检验适用条件、领域标准实验基线与学术共识，指出概念误用、前提遗漏、方法缺陷与存疑事实，并附上知识库依据</small></span>
+              <span>学科与引文<small>核对概念、方法条件和引文语境。模型不会联网检索。</small></span>
             </label>
             <label class="check">
               <input type="checkbox" data-check="structure" checked>
-              <span>学术结构与表达规范<small>检查摘要四要素完备度、引言研究缺口（Research Gap）提炼、章节递进衔接、术语符号一致性与学术行文规范</small></span>
+              <span>结构与表达<small>检查各节顺序、术语和图表引用，标出影响理解的表述。</small></span>
             </label>
           </div>
           <div class="hint">提示：模型知识库诊断深度取决于你在下方所选模型的自身能力与知识储备；标为“高风险待核实”的引文或具体数值请结合原始文献核对。</div>
@@ -264,7 +268,7 @@ textarea.prompt{width:100%;height:360px;font:12.5px/1.6 var(--mono);border:1px s
 
     <section class="card" id="modelSettings">
       <h2><span class="n">3</span>大模型设置</h2>
-      <p class="desc">与数模主站自动共享已记住的 API Key 与模型选择。推理能力越强、学科知识储备越丰富的模型，专业诊断越深入。</p>
+      <p class="desc">两个页面共用已记住的密钥。普通 sk- 密钥请先选服务商，每篇论文单独请求。</p>
       <div class="grid2">
         <div>
           <label class="f" for="key">API Key</label>
@@ -314,21 +318,23 @@ textarea.prompt{width:100%;height:360px;font:12.5px/1.6 var(--mono);border:1px s
     <div class="progress-heading"><strong id="progressState">审阅中，请等待</strong><div class="progress-actions"><span id="progressPercent">0%</span><button type="button" class="btn sm ghost" id="cancelRun" hidden>取消</button></div></div>
     <div id="progressTrack" class="progress-track" role="progressbar" aria-label="检查阶段进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="progressFill"></div></div>
     <div id="progressDetail" role="status" aria-live="polite">正在准备检查…</div>
-    <small>已启用流式保活输出：若模型思考较慢，上方会实时显示已等待秒数与已生成字数，无需担心假死。</small>
+    <small>等待时间和输出字数会实时更新。取消后，服务商可能仍对已处理的部分计费。</small>
   </section>
 
   <section id="results" aria-label="一般论文审阅结果">
     <div class="rhead">
-      <h2>04 / 问题诊断与修改提示词</h2>
+      <h2>审阅结果</h2>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn sm" id="dlReport">下载报告（HTML）</button>
         <button class="btn sm" id="dlPrompts">下载全部提示词</button>
         <button class="btn sm" id="dlJson">下载 JSON</button>
       </div>
     </div>
-    <p class="desc">每篇论文的逻辑漏洞、学科知识库专业诊断与可直接复制使用的专项修改提示词集中展示在下方。</p>
+    <p class="desc">先对照原文核实疑点，再按需复制修改提示词。</p>
     <div class="history-banner" id="histBanner" hidden></div>
     <div class="batch-tabs" id="batchTabs" hidden></div>
+    <details class="run-info">
+      <summary>检查设置与账户用量</summary>
     <div class="card" id="runSummary"><h3>等待检查</h3><p class="desc">放入论文并点击“开始检查”后，将在此展示三维诊断评分、分类问题清单与专项修改提示词。</p></div>
     <div class="card">
       <h3>账户与本次消耗</h3>
@@ -338,6 +344,7 @@ textarea.prompt{width:100%;height:360px;font:12.5px/1.6 var(--mono);border:1px s
         <div class="full"><div class="k">本次检查累计用量</div><div class="s" id="useS" style="font-family:var(--mono);color:var(--ink2)">0 次调用 · 输入 0 · 输出 0 tokens</div></div>
       </div>
     </div>
+    </details>
     <div id="papers"></div>
     <div class="pdf-download">
       <div><h3>导出完整审阅与修改报告</h3><p>将本次学科识别、三维评分、全部逻辑与知识库问题依据以及专项修改提示词合并导出为本地 PDF。</p></div>
@@ -346,36 +353,37 @@ textarea.prompt{width:100%;height:360px;font:12.5px/1.6 var(--mono);border:1px s
   </section>
 
   <!-- === 05 AI 对话与提示词优化 === -->
-  <section class="card" id="chatSection" style="display:none;" aria-label="与 AI 进一步完善提示词">
+  <section class="card" id="chatSection" style="display:none;" aria-label="继续讨论修改建议">
     <div class="chat-hd">
-      <h2><span class="n">5</span>与 AI 进一步探讨并完善提示词</h2>
+      <h2><span class="n">5</span>继续讨论修改建议</h2>
       <span id="chatModelInfo" class="chat-model-badge"></span>
     </div>
     <p class="desc">检查完成后，可在这里继续向所选模型追问某条专业问题的细节，或要求按目标期刊/导师意见进一步定制上方修改提示词。按 <kbd>Ctrl+Enter</kbd> 发送。</p>
     <div id="chatMessages" class="chat-messages" aria-live="polite" aria-label="对话记录"></div>
+    <p class="hint">续聊会发送当前结果中的提示词、最近四轮问答和本次输入，另计费用。切换记录会中断当前回复。</p>
     <div class="chat-input-row">
-      <p class="hint">续聊会发送当前结果中的提示词、最近四轮问答和本次输入，另计费用。切换记录会中断当前回复。</p>
       <textarea id="chatInput" class="chat-textarea" rows="3" placeholder="例如：请针对第2条内生性问题补充更具体的工具变量检验改写指令 / 按硕士毕业论文盲审标准加重对实验消融部分的修改要求…"></textarea>
       <button class="btn primary" id="chatSend">发送</button>
     </div>
     <div id="chatStatus" class="log" role="status" aria-live="polite"></div>
   </section>
 
-  <section class="card" id="history" aria-label="最近查询">
-    <div class="history-head"><h2><span class="n">6</span>最近查询</h2><button class="btn sm" id="histClear" hidden>清空历史</button></div>
+  <section class="card" id="history" aria-label="最近记录">
+    <div class="history-head"><h2><span class="n">6</span>最近记录</h2><button class="btn sm" id="histClear" hidden>清空历史</button></div>
     <p class="desc">最近 10 次一般论文检查记录与追加对话仅保存在本机浏览器中（与数模自查历史互不干扰）。</p>
     <div id="histList"><p class="none">还没有一般论文检查记录。完成一次检查后会自动保存在这里。</p></div>
   </section>
 
   <footer>
-    <p><b>审阅机制说明。</b>附站通过本地解析论文全文后，引导所选大模型同时执行两层检查：一是从文本内部核查论点-论据闭环、因果推理与前后一致性，并对原文引文做确定性归一化定位核验；二是调动该模型自身的学科专业知识库，对照领域理论、定理/统计适用前提与实验规范指出深层专业问题。</p>
-    <p><b>客观边界提示。</b>大模型的知识库受限于其训练截止时间且未联网检索实时文献库：标记为“高风险待核实”的引文细节或统计数据，属于模型基于自身知识储备给出的重点复核线索，请务必对照原始文献或权威数据源做最终确认。</p>
+    <a href="https://github.com/2024-dada/mathmodeling-paper-checking" target="_blank" rel="noopener">GitHub 项目与使用说明 ↗</a>
+    <p>长文默认抽取开头、中段和结尾，共约 28,000 字。审阅范围见单篇报告。</p>
+    <p>引文定位只能确认文字出现在稿件中。年份、页码和统计数据仍需核对原始材料。</p>
   </footer>
 </div>
 
 <dialog id="appearanceDialog" class="appearance-dialog" aria-labelledby="appearanceTitle">
   <div class="appearance-heading">
-    <h2 id="appearanceTitle">界面与画质设置</h2>
+    <h2 id="appearanceTitle">外观设置设置</h2>
     <span class="appearance-summary-badge" id="appearanceCurrentSummary">科研港夜色 · 高清标准</span>
     <button type="button" data-close-appearance aria-label="关闭界面设置">×</button>
   </div>
@@ -460,9 +468,9 @@ textarea.prompt{width:100%;height:360px;font:12.5px/1.6 var(--mono);border:1px s
   <div class="appearance-footer"><button type="button" class="btn" data-reset-appearance>恢复默认</button><button type="button" class="btn primary" data-appearance-done>完成</button></div>
 </dialog>
 
-<script type="module" src="scene.js?v=tongji2"></script>
-<script type="module" src="general-app.js?v=review14"></script>
-<script type="module" src="chat.js?v=review14"></script>
+<script type="module" src="scene.js?v=desk1"></script>
+<script type="module" src="general-app.js?v=desk1"></script>
+<script type="module" src="chat.js?v=desk1"></script>
 
 <script>
 function initKaTeX() {

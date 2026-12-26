@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>papersim · 数模论文自查</title>
-<meta name="description" content="数学建模论文自查：重复率、防御性语言率，并生成专项 AI 优化提示词。纯浏览器运行，论文不上传。">
+<meta name="description" content="在浏览器中比对论文，检查摘要和防御性语言。可选模型审阅推导与数据来源。">
 <meta name="theme-color" content="#0d0b1e">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%224%22 fill=%22%230d0b1e%22/%3E%3Ctext x=%2216%22 y=%2222%22 font-size=%2215%22 font-weight=%22900%22 text-anchor=%22middle%22 fill=%22%232de2e6%22 font-family=%22sans-serif%22%3Eps%3C/text%3E%3C/svg%3E">
 <style>
@@ -251,7 +251,8 @@ footer code{font:12px var(--mono);color:var(--cyan);background:rgba(45,226,230,.
 <link rel="stylesheet" href="appearance.css?v=tongji1">
 <link rel="stylesheet" href="noir.css?v=tongji2">
 <link rel="stylesheet" href="scene.css?v=tongji2">
-<script src="appearance.js?v=tongji1"></script>
+<link rel="stylesheet" href="desk.css?v=1">
+<script src="appearance.js?v=desk1"></script>
   
 <!-- KaTeX: LaTeX 公式渲染 -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
@@ -271,44 +272,48 @@ footer code{font:12px var(--mono);color:var(--cyan);background:rgba(45,226,230,.
     <a href="index.html" class="on" aria-current="page">数模自查</a>
     <a href="general.html">一般论文</a>
   </div>
-  <div><p class="nav-caption">WORKSPACE / 工作流程</p><nav>
-    <a href="#upload" aria-current="location"><span>01</span>放入论文</a>
+  <div><p class="nav-caption">自查步骤</p><nav>
+    <a href="#upload" aria-current="location"><span>01</span>添加论文</a>
     <a href="#detectionSettings"><span>02</span>检测设置</a>
     <a href="#modelSettings"><span>03</span>模型与服务商</a>
-    <a href="#results"><span>04</span>体检与提示词</a>
+    <a href="#results"><span>04</span>检测结果</a>
     <a href="#chatSection" id="navChat" hidden><span>05</span>对话完善</a>
-    <a href="#history"><span>06</span>最近查询</a>
+    <a href="#history"><span>↶</span>最近记录</a>
   </nav></div>
   <div class="nav-bottom">
     <button class="btn concise-trigger" type="button" data-toggle-concise aria-pressed="false">▤ <span data-concise-label>简洁模式</span></button>
-    <button class="btn appearance-trigger" type="button" data-open-appearance aria-haspopup="dialog">◐ 界面与画质</button>
-    <p>论文在浏览器本地解析。<br>含五维数模体检、重复率与分级提示词。</p>
+    <button class="btn appearance-trigger" type="button" data-open-appearance aria-haspopup="dialog">◐ 外观设置</button>
+    <p>最近 10 条记录保存在此浏览器。公共电脑上用完请清空历史。</p>
   </div>
 </aside>
 <div class="wrap" id="top">
   <header>
     <h1 class="logo">papersim</h1>
-    <span class="tagline">数模论文自查：<b>五维体检评分</b>、<b>重复率</b>、<b>防御性语言</b>与分级优化提示词</span>
     <div class="header-tools">
-      <a class="gh subsite-link" href="general.html" title="前往一般学术/毕业/课程论文的逻辑与学科知识库检查附站">一般论文检查 ↗</a>
+      <a class="gh subsite-link" href="general.html" title="前往一般学术/毕业/课程论文的逻辑与学科审阅">一般论文</a>
       <button class="btn concise-trigger" type="button" data-toggle-concise aria-pressed="false" title="收起横幅与次要说明，聚焦核心检测流程">▤ <span data-concise-label>简洁模式</span></button>
-      <button class="btn appearance-trigger" type="button" data-open-appearance aria-haspopup="dialog">◐ 界面与画质</button>
+      <button class="btn appearance-trigger" type="button" data-open-appearance aria-haspopup="dialog">◐ 外观设置</button>
       <a class="gh" href="https://github.com/2024-dada/mathmodeling-paper-checking" target="_blank" rel="noopener">GitHub</a>
     </div>
   </header>
+  <nav class="mobile-links" aria-label="快速跳转">
+    <a href="#upload">论文</a><a href="#detectionSettings">检查项</a><a href="#modelSettings">模型</a><a href="#results" hidden>结果</a><a href="#history">记录</a>
+  </nav>
   <section class="hero">
-    <div class="eyebrow">PAPERSIM / WRITING OBSERVATORY</div>
-    <h2>让论证清晰。<br><em>让表达有据。</em></h2>
-    <p>从重复片段到防御性语言，把需要修改的地方看清楚。<br>放入论文，在同一份结果里查看指标、依据与建议。</p>
-    <div class="hero-actions"><a class="btn primary" href="#upload">开始自查 ↘</a><a class="btn" href="#results">前往结果区 ↓</a><a class="btn" href="general.html">一般论文附站 ↗</a></div>
-    <div class="hero-caption">01 / 本地解析　　02 / 可追溯指标　　03 / 集中报告</div>
+    <h2>数学建模论文自查</h2>
+    <p>检查摘要、重复片段和措辞，查看每处标记的依据。</p>
+    <button type="button" class="guide-link" data-example>查看审阅示例 ↗</button>
+    <a class="guide-link" href="#history">最近记录 ↓</a>
+    <div class="engraving" aria-hidden="true"></div>
   </section>
-  <div class="notice" id="notice">论文只在你的浏览器里解析和计算，不会上传到任何服务器。用大模型时，key 和句子由浏览器直接发给你选的服务商。</div>
-
   <div id="analysisInputs">
+
   <section class="card" id="upload">
-    <h2><span class="n">1</span>放入论文</h2>
-    <p class="desc">拖入文件或文件夹，也可以点击选择。支持 PDF、DOCX、TXT、MD、TEX。DOCX 提取正文、表格文字和公式文本，不读取图片、页眉页脚或批注。多篇被测论文会互相比对。</p>
+    <div class="upload-heading">
+      <h2><span class="n">1</span>添加论文</h2>
+      <button type="button" class="btn sm" data-paste>粘贴正文</button>
+    </div>
+    <p class="desc">支持 PDF、DOCX、TXT、MD、TEX。扫描件请先识别文字。</p>
     <div class="zones">
       <div class="zone" data-g="papers" tabindex="0">
         <div class="zt">被测论文</div><div class="zh">要检查的论文，可多篇</div>
@@ -316,24 +321,26 @@ footer code{font:12px var(--mono);color:var(--cyan);background:rgba(45,226,230,.
       </div>
       <div class="zone" data-g="corpus" tabindex="0">
         <div class="zt">比对库 <span class="optional">可选</span></div><div class="zh">往届或同题论文，只当比对来源</div>
-        <div class="chips"></div><div class="empty"><b>＋</b>拖入文件夹最方便</div>
+        <div class="chips"></div><div class="empty"><b>＋</b>选择比对文件</div>
       </div>
       <div class="zone" data-g="exclude" tabindex="0">
         <div class="zt">赛题原文 <span class="optional">可选</span></div><div class="zh">与题目相同的句子不计入重复</div>
-        <div class="chips"></div><div class="empty"><b>＋</b>题目 PDF</div>
+        <div class="chips"></div><div class="empty"><b>＋</b>选择题目文件</div>
       </div>
     </div>
     <input type="file" id="picker" multiple accept=".pdf,.docx,.txt,.md,.tex" hidden>
+    <div class="notice" id="notice">基础检测在浏览器内完成。启用模型检查后，相关文字会发送给所选服务商。</div>
+    <div id="nextStep" hidden></div>
   </section>
 
   <section class="card" id="detectionSettings">
     <h2><span class="n">2</span>检测设置</h2>
-    <p class="desc">挡位决定优化提示词让 AI 改得多狠。默认第 5 挡适合大多数数模论文。</p>
+    <p class="desc">初稿可先用第 5 挡。比例只作参考，影响结论的假设和误差说明应保留。</p>
     <div class="grid2">
       <div>
-        <label class="f">防御率挡位</label>
-        <div class="gauge" id="gauge" role="radiogroup" aria-label="防御率挡位"></div>
-        <div class="ends"><span>硬气</span><span>保守</span></div>
+        <label class="f">措辞调整幅度</label>
+        <div class="gauge" id="gauge" role="radiogroup" aria-label="措辞调整幅度"></div>
+        <div class="ends"><span>精简</span><span>保留限定</span></div>
         <div class="gaugeinfo"><span class="lv" id="lvName"></span><span class="tg" id="lvTarget"></span><p id="lvTone"></p></div>
       </div>
       <div style="display:flex;flex-direction:column;gap:20px">
@@ -344,17 +351,17 @@ footer code{font:12px var(--mono);color:var(--cyan);background:rgba(45,226,230,.
             <label class="check"><input type="checkbox" data-check="def"><span>防御性语言<small>本地词典分析，不消耗 API</small></span></label>
             <label class="check"><input type="checkbox" data-check="logic"><span>论文逻辑检查<small>模型检查推导、约束和结论，列出原文依据</small></span></label>
             <label class="check"><input type="checkbox" data-check="hallucination"><span>幻觉风险检查<small>模型标出待核实的数据、引文与事实；不等同于查证真伪</small></span></label>
-            <label class="check"><input type="checkbox" data-check="polish"><span>学术润色指导提示词 · 语言质量评分<small>附独立语言综合估评（100分、5分刻度；另调用一次模型），缺页时依据足够的可读内容估评，并标明范围。结合 Humanizer 31 类检查、学术写作与 GPT Academic 基础提示词，强调问题、方法、结果与依据，区分必要修正和可选优化；生成指导，不直接改稿</small></span></label>
+            <label class="check"><input type="checkbox" data-check="polish"><span>语言审阅与评分<small>生成润色建议，另调用一次模型独立评分。原稿保持不变。</small></span></label>
           </div>
           <div class="hint">前两项在浏览器本地完成，不花钱。逻辑、幻觉风险和学术润色指导需要填写 API Key 并选择模型，论文内容会发送给所选服务商。</div>
         </div>
         <div>
-          <label class="f">想让 AI 重点改哪块（出结果后也能随时换）</label>
-          <div class="prompt-mode-select" id="promptModeBox" role="radiogroup" aria-label="想让 AI 重点改哪块">
+          <label class="f">修改重点（可在结果中切换）</label>
+          <div class="prompt-mode-select" id="promptModeBox" role="radiogroup" aria-label="修改重点">
             <label class="pm-option"><input type="radio" name="promptMode" value="comprehensive" checked><span><b>全面优化</b><small>摘要、免责句、套话和长难句一起改</small></span></label>
-            <label class="pm-option"><input type="radio" name="promptMode" value="abstract"><span><b>重点改摘要</b><small>重写摘要，亮出模型名、关键数字和结论</small></span></label>
-            <label class="pm-option"><input type="radio" name="promptMode" value="deai"><span><b>去套话与降重</b><small>删掉 AI 味套话，改写和别人撞车的句子</small></span></label>
-            <label class="pm-option"><input type="radio" name="promptMode" value="confidence"><span><b>少写免责、更有底气</b><small>去掉满篇“可能/仅为示意”，把局限集中写清</small></span></label>
+            <label class="pm-option"><input type="radio" name="promptMode" value="abstract"><span><b>重点改摘要</b><small>交代模型、关键结果和适用条件</small></span></label>
+            <label class="pm-option"><input type="radio" name="promptMode" value="deai"><span><b>核对相似表述</b><small>对照来源，区分规范引用和重复表达</small></span></label>
+            <label class="pm-option"><input type="radio" name="promptMode" value="confidence"><span><b>精简重复限定</b><small>合并重复说明，保留必要的假设和局限</small></span></label>
           </div>
         </div>
         <div>
@@ -430,7 +437,7 @@ footer code{font:12px var(--mono);color:var(--cyan);background:rgba(45,226,230,.
 
   <section id="results" aria-label="综合检测结果">
     <div class="rhead">
-      <h2>04 / 综合结果</h2>
+      <h2>检测结果</h2>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn sm" id="dlReport">下载报告（HTML）</button>
         <button class="btn sm" id="dlPrompts">下载全部提示词</button>
@@ -438,41 +445,45 @@ footer code{font:12px var(--mono);color:var(--cyan);background:rgba(45,226,230,.
         <button class="btn sm" id="dlJson">下载 JSON</button>
       </div>
     </div>
-    <p class="desc">本次参数、检测指标和每篇论文的优化提示词集中在这里。</p>
+    <p class="desc">先查看重复来源和原句，再决定哪些段落需要改写。</p>
     <div class="history-banner" id="histBanner" hidden></div>
+    <details class="run-info">
+      <summary>检查设置与账户用量</summary>
     <div class="card" id="runSummary"><h3>等待检测</h3><p class="desc">选择论文并开始检测后，将显示本次参数与汇总结果。</p></div>
     <div class="card"><h3>账户与本次消耗</h3>        <div class="meter" id="meter">
           <div><div class="k">账户余额<button class="rf" id="balRf" title="刷新余额">刷新</button></div><div class="v money" id="balV">—</div><div class="s" id="balS">填好 key 后自动查询</div></div>
           <div><div class="k">当前账户累计消耗</div><div class="v money" id="costV">—</div><div class="s" id="costS">开始检测后实时统计</div></div>
-          <div class="full"><div class="k">本次检测与续聊累计用量</div><div class="s" id="useS" style="font-family:var(--mono);color:var(--ink2)">0 次调用 · 输入 0 · 输出 0 tokens</div></div>
+          <div class="full"><div class="k">本次检测累计用量</div><div class="s" id="useS" style="font-family:var(--mono);color:var(--ink2)">0 次调用 · 输入 0 · 输出 0 tokens</div></div>
         </div></div>
+    </details>
     <div id="papers"></div>
     <div class="pdf-download"><div><h3>把结果带走</h3><p>本次参数、全部指标、判定依据和优化提示词，合并为一份 PDF。浏览器本地生成，直接下载。</p></div><button class="btn primary" id="dlPdf" disabled>一键下载 PDF 报告 ↓</button></div>
   </section>
 
   <!-- === 05 AI 对话与提示词优化 === -->
-  <section class="card" id="chatSection" style="display:none;" aria-label="与 AI 进一步完善提示词">
+  <section class="card" id="chatSection" style="display:none;" aria-label="继续讨论修改建议">
     <div class="chat-hd">
-      <h2><span class="n">5</span>与 AI 进一步完善提示词</h2>
+      <h2><span class="n">5</span>继续讨论修改建议</h2>
       <span id="chatModelInfo" class="chat-model-badge"></span>
     </div>
     <p class="desc">检测完成后，在这里和已选模型继续交流，根据你的具体要求定制优化提示词。按 <kbd>Ctrl+Enter</kbd> 发送。</p>
     <div id="chatMessages" class="chat-messages" aria-live="polite" aria-label="对话记录"></div>
+    <p class="hint">续聊会发送当前结果中的提示词、最近四轮问答和本次输入，另计费用。切换记录会中断当前回复。</p>
     <div class="chat-input-row">
-      <p class="hint">续聊会发送当前结果中的提示词、最近四轮问答和本次输入，另计费用。切换记录会中断当前回复。</p>
       <textarea id="chatInput" class="chat-textarea" rows="3" placeholder="告诉模型你想怎么强化提示词，例如：重点压缩摘要篇幅到 320 词以内 / 强化灵敏度检验部分 / 改成更克制的学术期刊口吻…"></textarea>
       <button class="btn primary" id="chatSend">发送</button>
     </div>
     <div id="chatStatus" class="log" role="status" aria-live="polite"></div>
   </section>
 
-  <section class="card" id="history" aria-label="最近查询">
-    <div class="history-head"><h2><span class="n">6</span>最近查询</h2><button class="btn sm" id="histClear" hidden>清空历史</button></div>
+  <section class="card" id="history" aria-label="最近记录">
+    <div class="history-head"><h2><span class="n">6</span>最近记录</h2><button class="btn sm" id="histClear" hidden>清空历史</button></div>
     <p class="desc">最近 10 次检测结果只保存在这台电脑的浏览器里，不会上传。点“查看”可以重新打开当时的完整结果。</p>
     <div id="histList"><p class="none">还没有查询记录。完成一次检测后会自动保存在这里。</p></div>
   </section>
 
   <footer>
+    <a href="https://github.com/2024-dada/mathmodeling-paper-checking" target="_blank" rel="noopener">GitHub 项目与使用说明 ↗</a>
     <p><b>指标说明。</b>五维数模就绪度综合评估摘要含金量、立论底气、原创区分度、数模结构完备度与定量精炼度（0–100，仅作自查参考，不代表获奖预测）。总重复率是与比对库逐字重复（连续 8 个英文词或 13 个汉字）和改写相似的词数占全文的比例；与赛题原文相同的部分单列不计入。防御性语言率按否定式免责、对照纠偏、局限声明、范围限定、模糊限定 5 类打分。</p>
     <p><b>服务商不允许网页直接调用时</b>，页面会提示“浏览器无法访问”。可以换一家服务商、填写支持跨域的中转地址，或者用本地版：<code>pip install -e .</code> 后运行 <code>papersim-web</code>，界面相同，API 请求经本机转发。</p>
     <p>本工具用于自查和改进写作。竞赛要求如实披露 AI 使用，请在论文的 AI 使用报告中说明。</p>
@@ -481,7 +492,7 @@ footer code{font:12px var(--mono);color:var(--cyan);background:rgba(45,226,230,.
 
 <dialog id="appearanceDialog" class="appearance-dialog" aria-labelledby="appearanceTitle">
   <div class="appearance-heading">
-    <h2 id="appearanceTitle">界面与画质设置</h2>
+    <h2 id="appearanceTitle">外观设置设置</h2>
     <span class="appearance-summary-badge" id="appearanceCurrentSummary">科研港夜色 · 高清标准</span>
     <button type="button" data-close-appearance aria-label="关闭界面设置">×</button>
   </div>
@@ -565,9 +576,9 @@ footer code{font:12px var(--mono);color:var(--cyan);background:rgba(45,226,230,.
   <p class="appearance-status" role="status" aria-live="polite"></p>
   <div class="appearance-footer"><button type="button" class="btn" data-reset-appearance>恢复默认</button><button type="button" class="btn primary" data-appearance-done>完成</button></div>
 </dialog>
-<script type="module" src="scene.js?v=tongji2"></script>
-<script type="module" src="app.js?v=review14"></script>
-<script type="module" src="chat.js?v=review14"></script>
+<script type="module" src="scene.js?v=desk1"></script>
+<script type="module" src="app.js?v=desk1"></script>
+<script type="module" src="chat.js?v=desk1"></script>
 
 <script>
 function initKaTeX() {

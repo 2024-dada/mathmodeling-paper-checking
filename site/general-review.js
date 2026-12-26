@@ -1,5 +1,5 @@
 ﻿// 一般学术论文逻辑审阅、学科知识库诊断与专项修改提示词生成
-import { locateQuote } from "./engine.js?v=review14";
+import { locateQuote } from "./engine.js?v=desk1";
 import { compactPaperForCampus, TONGJI_ACADEMIC_ADDON } from "./tongji.js";
 
 export const PAPER_TYPES = {
@@ -28,22 +28,22 @@ export const PAPER_TYPES = {
 export const GENERAL_PROMPT_MODES = [
   {
     id: "comprehensive",
-    label: "全面深度修稿",
+    label: "综合修改",
     desc: "统筹修复逻辑漏洞、纠偏学科专业问题，并优化章节衔接与论证表达。",
   },
   {
     id: "logic_first",
-    label: "主攻逻辑闭环",
+    label: "梳理论证",
     desc: "集中解决前提与结论脱节、因果跳跃、推导缺步、前后矛盾与证据不足。",
   },
   {
     id: "domain_rigor",
-    label: "强化专业深度",
+    label: "核对专业依据",
     desc: "重点修正概念定义、定理与方法适用条件、实验基线/控制变量及专业表述。",
   },
   {
     id: "rebuttal_ready",
-    label: "审稿人视角防卫",
+    label: "准备答辩",
     desc: "模拟同行评审与答辩评委最可能追问的质疑点，逐条补强证据与边界说明。",
   },
 ];

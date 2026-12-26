@@ -1,5 +1,6 @@
+import { setupDesk, updateStep } from "./desk.js?v=1";
 ﻿// 一般论文检查附站前端交互：文件提取、API 调度、诊断渲染、导出与本地历史记录
-import * as E from "./engine.js?v=review14";
+import * as E from "./engine.js?v=desk1";
 import { pdfToText } from "./pdftext.js?v=score13";
 import { reportPdf, staticReportBody } from "./reportpdf.js?v=review14";
 import { docxToText } from "./docxtext.js";
@@ -9,7 +10,7 @@ import {
   reviewGeneralPaper,
   reviewScope,
   buildGeneralPrompt,
-} from "./general-review.js?v=review14";
+} from "./general-review.js?v=desk1";
 import {
   isTongjiEndpoint,
   groupTongjiModels,
@@ -134,12 +135,12 @@ function addFiles(list) {
     files.push(f);
     n++;
   }
-  if (!n && list.length) toast("没有可用的文件（支持 PDF / DOCX / TXT / MD / TEX）");
+  if (n < list.length) toast(`已跳过 ${list.length-n} 个重复或不支持的文件`);
   renderUpload();
 }
 function renderUpload() {
   const zone = $("#paperZone"), box = zone.querySelector(".chips");
-  box.innerHTML = files.map((f, i) => `<div class="chip"><span class="ext">${esc(f.name.split(".").pop())}</span><span class="fn" title="${esc(f.name)}">${esc(f.name)}</span><span class="sz">${(f.size / 1024).toFixed(0)} KB</span><button class="x" data-i="${i}" title="移除">×</button></div>`).join("");
+  box.innerHTML = files.map((f, i) => `<div class="chip"><span class="ext">${esc(f.name.split(".").pop())}</span><span class="fn" title="${esc(f.name)}">${esc(f.name)}</span><span class="sz">${f.size < 1024 ? f.size + " B" : (f.size / 1024).toFixed(1) + " KB"}</span><button class="x" data-i="${i}" aria-label="移除 ${esc(f.name)}" title="移除">×</button></div>`).join("");
   zone.querySelector(".empty").style.display = files.length ? "none" : "";
   box.querySelectorAll(".x").forEach(b => b.onclick = e => {
     e.stopPropagation();
@@ -147,6 +148,7 @@ function renderUpload() {
     files.splice(+b.dataset.i, 1);
     renderUpload();
   });
+  updateStep(files.length);
   const hasCheck = !!document.querySelector("#mode input:checked");
   const hasModel = !!chat.value && !!$("#key").value.trim();
   const busy = $("#run").dataset.busy === "1";
@@ -220,7 +222,14 @@ window.addEventListener("drop", e => { dragDepth = 0; $("#overlay").classList.re
     document.querySelectorAll("#mode input").forEach(x => { x.checked = want.includes(x.dataset.check); });
   }
 }
-$("#paperType").onchange = e => store.set("ps_gen_type", e.target.value);
+function showTypeGuide() {
+  $("#typeGuide").textContent = $("#paperType").selectedOptions[0]?.dataset.guide || "";
+}
+showTypeGuide();
+$("#paperType").onchange = e => {
+  store.set("ps_gen_type", e.target.value);
+  showTypeGuide();
+};
 $("#discipline").oninput = e => store.set("ps_gen_discipline", e.target.value.trim());
 document.querySelectorAll('input[name="promptMode"]').forEach(r => r.onchange = () => {
   if (r.checked) store.set("ps_gen_pmode", r.value);
@@ -713,7 +722,7 @@ function paperCard(r, k) {
     <div class="meta">${doc.nWords} 词 · ${doc.sentences.length} 句 · 识别学科：${esc(rev.detectedField)}</div>
     ${renderScoreBoard(rev)}
     ${renderIssueGroup("一、论证与推导逻辑检查", "聚焦前提与结论闭环、因果跳跃、推导缺步、证据支撑度及前后一致性；引文均经原文核验定位。", rev.logicIssues, "logic")}
-    ${renderIssueGroup("二、AI 学科知识库专业诊断", "结合所调用模型自身的学科理论、公式/定理适用前提、实验与实证规范及领域共识给出专业诊断；标为“高风险待核实”的条目请结合原始文献或实测数据复核。", rev.knowledgeIssues, "knowledge")}
+    ${renderIssueGroup("二、学科与引文", "结合所调用模型自身的学科理论、公式/定理适用前提、实验与实证规范及领域共识给出专业诊断；标为“高风险待核实”的条目请结合原始文献或实测数据复核。", rev.knowledgeIssues, "knowledge")}
     ${renderIssueGroup("三、学术结构与表达规范", "聚焦摘要信息完备度、引言研究缺口提炼、章节衔接及学术行文规范。", rev.structureIssues, "structure")}
     <div class="pane on" data-p="prompt">
       <div class="prompt-toolbar">
@@ -732,7 +741,7 @@ function paperCard(r, k) {
 
 function summaryPanel(r) {
   const s = r.settings;
-  const dims = [s.logic && "逻辑检查", s.knowledge && "AI知识库诊断", s.structure && "结构与表达"].filter(Boolean).join(" + ");
+  const dims = [s.logic && "逻辑检查", s.knowledge && "学科与引文", s.structure && "结构与表达"].filter(Boolean).join(" + ");
   const modeLabel = GENERAL_PROMPT_MODES.find(m => m.id === s.promptMode)?.label || "全面深度修稿";
   return `<h3>本次检查参数</h3><dl class="summary-grid">${Object.entries({
     "被检论文": r.docs.length + " 篇",
@@ -800,7 +809,7 @@ function showResults(r, opts = {}) {
   });
 
   window.dispatchEvent(new CustomEvent("papersim:results", { detail: { runId: r.fromHistory || r.runTime, fromHistory: !!r.fromHistory } }));
-  if (opts.scroll !== false) $("#results").scrollIntoView({ behavior: scrollMode() });
+  if (opts.scroll !== false) requestAnimationFrame(() => $("#results").scrollIntoView({ behavior: "instant", block: "start" }));
 }
 
 /* ---------------- 复制与多格式导出 ---------------- */
@@ -862,7 +871,7 @@ function pdfBlocks(r) {
       { text: reviewScope(rev) },
       { text: `总体诊断：${rev.overallAssessment}` },
     );
-    for (const [arr, label, isKnow] of [[rev.logicIssues, "论证与推导逻辑问题", false], [rev.knowledgeIssues, "AI 学科知识库专业诊断", true], [rev.structureIssues, "学术结构与表达规范", false]]) {
+    for (const [arr, label, isKnow] of [[rev.logicIssues, "论证与推导逻辑问题", false], [rev.knowledgeIssues, "学科与引文", true], [rev.structureIssues, "学术结构与表达规范", false]]) {
       if (!arr) continue;
       blocks.push({ heading: true, text: `${label}（${arr.length} 项）` });
       if (!arr.length) blocks.push({ text: "未检出明显问题。" });
@@ -1013,3 +1022,5 @@ window.addEventListener("papersim:prompt-updated", e => {
 
 renderHistory();
 
+
+setupDesk(addFiles);

@@ -20,7 +20,7 @@
     eco: { label: "极速省电", patch: { quality: "saver", glass: "solid", background: 0, density: "compact", motion: true } },
   };
   const defaults = {
-    theme: "harbor",
+    theme: "jade",
     quality: "high",
     glass: "standard",
     font: "sans",
@@ -236,7 +236,7 @@
     const observer = new IntersectionObserver(entries => {
       for (const entry of entries) {
         if (entry.isIntersecting) {
-          document.querySelectorAll(".workspace-nav nav a").forEach(a => {
+          document.querySelectorAll(".workspace-nav nav a, .mobile-links a").forEach(a => {
             if (a.hash === "#" + entry.target.id) a.setAttribute("aria-current", "location");
             else a.removeAttribute("aria-current");
           });

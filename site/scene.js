@@ -295,7 +295,7 @@ if (host) {
     const root = document.documentElement;
     const q = getQuality();
     if (q === "balanced" || q === "saver") return true;
-    if (root.dataset.theme === "obsidian") return true;
+    if (!["harbor", "tongji", "cyber"].includes(root.dataset.theme)) return true;
     if (parseFloat(getComputedStyle(root).getPropertyValue("--scenery-strength")) <= 0.02) return true;
     return root.dataset.motion === "reduce" || matchMedia("(prefers-reduced-motion: reduce)").matches;
   }

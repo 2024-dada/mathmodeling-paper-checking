@@ -1,5 +1,5 @@
 import { loadWritingResources, generateWritingGuidance } from "./writing-guidance.js?v=scope11";
-import { PROMPT_MODES, TEMPLATE_PATTERNS, analyzeReadiness, findBloatAndLongSentences } from "./readiness.js?v=review14";
+import { PROMPT_MODES, TEMPLATE_PATTERNS, analyzeReadiness, findBloatAndLongSentences } from "./readiness.js?v=desk1";
 
 export { PROMPT_MODES, analyzeReadiness };
 

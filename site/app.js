@@ -1,4 +1,5 @@
-﻿import * as E from "./engine.js?v=review14";
+import { setupDesk, updateStep } from "./desk.js?v=1";
+﻿import * as E from "./engine.js?v=desk1";
 import {
   isTongjiEndpoint,
   groupTongjiModels,
@@ -107,16 +108,17 @@ function addFiles(g, list) {
     if (files[g].some(x => x.name === f.name && x.size === f.size)) continue;
     files[g].push(f); n++;
   }
-  if (!n && list.length) toast("没有可用的文件（支持 PDF / DOCX / TXT / MD / TEX）");
+  if (n < list.length) toast(`已跳过 ${list.length-n} 个重复或不支持的文件`);
   render();
 }
 function render() {
   document.querySelectorAll(".zone").forEach(z => {
     const g = z.dataset.g, box = z.querySelector(".chips");
-    box.innerHTML = files[g].map((f, i) => `<div class="chip"><span class="ext">${esc(f.name.split(".").pop())}</span><span class="fn" title="${esc(f.name)}">${esc(f.name)}</span><span class="sz">${(f.size / 1024).toFixed(0)} KB</span><button class="x" data-i="${i}" title="移除">×</button></div>`).join("");
+    box.innerHTML = files[g].map((f, i) => `<div class="chip"><span class="ext">${esc(f.name.split(".").pop())}</span><span class="fn" title="${esc(f.name)}">${esc(f.name)}</span><span class="sz">${f.size < 1024 ? f.size + " B" : (f.size / 1024).toFixed(1) + " KB"}</span><button class="x" data-i="${i}" aria-label="移除 ${esc(f.name)}" title="移除">×</button></div>`).join("");
     z.querySelector(".empty").style.display = files[g].length ? "none" : "";
     box.querySelectorAll(".x").forEach(b => b.onclick = e => { e.stopPropagation(); if (blocked()) return; files[g].splice(+b.dataset.i, 1); render(); });
   });
+  updateStep(files.papers.length, files.papers.length + files.corpus.length > 1);
   const ok = files.papers.length > 0 && !!document.querySelector("#mode input:checked"), busy = $("#run").dataset.busy === "1";
   $("#run").disabled = !ok || busy;
   if (!busy) {
@@ -251,7 +253,9 @@ function syncOpts() {
   for (const [l, i, ok] of [["#lReview", "#oReview", hasChat], ["#lEmbed", "#oEmbed", hasEmbed]]) {
     $(l).classList.toggle("disabled", !ok); $(i).disabled = !ok;
   }
+  updateStep(files.papers.length, files.papers.length + files.corpus.length > 1);
 }
+for (const id of ["#oReview", "#oEmbed"]) $(id).addEventListener("change", render);
 
 
 /* ---------------- 余额与消耗 ---------------- */
@@ -647,7 +651,8 @@ function paperCard(r, k) {
   const defBox = f ? `<div class="metric def"><div class="lab">防御性语言率</div><div class="big">${pct(f.rate)}</div>${track(f.rate, "var(--cyan)", tB, .5)}
     <div class="kv"><span>摘要 <b class="${cls(f.summary, tS)}">${pct(f.summary, 0)}</b> / 目标 ${pct(tS, 0)}</span><span>正文 <b class="${cls(f.body, tB)}">${pct(f.body, 0)}</b> / 目标 ${pct(tB, 0)}</span>
     <span>强度 <b>${f.intensity.toFixed(1)}</b> 分/千词</span>${f.llmRate != null ? `<span>大模型复核 <b>${pct(f.llmRate)}</b></span>` : ""}</div>
-    <div class="cats">${Object.entries(f.byCategory).map(([c, v]) => `<span>${esc(cats[c].label)}</span><div class="bar" style="width:${Math.max(2, v * 200)}%;background:${CAT_COLOR[c]}"></div><span>${pct(v, 0)}</span>`).join("")}</div></div>` : "";
+    <p class="hint keep-concise">下方是各类词语出现的句子占比，可重复计入。只有得分达到阈值的句子才计入上方防御率。</p>
+    <div class="cats">${Object.entries(f.byCategory).map(([c, v]) => `<span>${esc(cats[c].label)}</span><div class="bar" style="width:${v * 100}%;background:${CAT_COLOR[c]}"></div><span>${pct(v, 0)}</span>`).join("")}</div></div>` : "";
   const tabs = [["prompt", r.settings.polish ? "学术润色指导提示词" : "优化提示词"], ...(f ? [["defs", `防御句 ${f.hits.length}`]] : []), ...(d ? [["pairs", `相似句 ${d.pairs.length}`], ["full", "重复高亮"]] : [])];
   return `<section class="card paper" data-k="${k}">
     <h3>${esc(doc.name)}</h3><div class="meta">${doc.nWords} 词 · ${doc.sentences.length} 句</div>
@@ -655,7 +660,7 @@ function paperCard(r, k) {
     <div class="metrics">${dupBox}${defBox}</div>${readinessPanel(getReadiness(r, k))}${auditPanel(r.audits?.[k])}${writingPanel(r.writing?.[k])}
     <div class="tabs">${tabs.map(([id, t], i) => `<button data-t="${id}" class="${i ? "" : "on"}">${t}</button>`).join("")}</div>
     <div class="pane on" data-p="prompt">${r.settings.polish ? '<p class="hint">已结合三套资料生成论文专属指导。复制本提示词并另附原文交给模型执行；正文未被修改。支持在下方继续对话完善指导，或随报告导出 PDF。</p><div class="acts"><button class="btn sm cp">复制提示词</button><button class="btn sm dl">下载 .md</button></div>' : `<div class="prompt-toolbar"><div class="prompt-modes" role="group" aria-label="切换提示词改稿重点">${E.PROMPT_MODES.map(m => `<button type="button" class="prompt-mode-pill${(r.cardModes?.[k] || r.settings?.promptMode || "comprehensive") === m.id ? " on" : ""}" data-pm="${esc(m.id)}" title="${esc(m.desc)}">${esc(m.label)}</button>`).join("")}</div><div class="acts" style="margin:0"><button class="btn sm cp">复制提示词</button><button class="btn sm dl">下载 .md</button></div></div>`}<textarea class="prompt" readonly>${esc(p)}</textarea></div>
-    ${f ? `<div class="pane" data-p="defs">${f.hits.length ? (() => { const sh = [...f.hits].sort((a, b) => b.score - a.score); const renderHit = (h, idx) => `<div class="sent"${idx >= FOLD_LIMIT ? ' data-folded="defs" hidden' : ""}><div class="t">${h.index < doc.summaryCutoff ? "摘要 ★" : "正文"} · ${h.categories.map(c => cats[c].label).join("、")} · 得分 ${h.score}</div>${highlightDef(h.text, h.matches)}</div>`; return sh.map(renderHit).join("") + (sh.length > FOLD_LIMIT ? `<div class="fold-more-wrap"><button type="button" class="btn sm" data-expand-list="defs">展开其余 ${sh.length - FOLD_LIMIT} 条防御句 ↓</button></div>` : ""); })() : `<div class="none">没有检出防御性句</div>`}
+    ${f ? `<div class="pane" data-p="defs">${f.hits.length ? (() => { const sh = [...f.hits].sort((a, b) => b.score - a.score); const renderHit = (h, idx) => `<div class="sent"${idx >= FOLD_LIMIT ? ' data-folded="defs" hidden' : ""}><div class="t">${h.index < doc.summaryCutoff ? "摘要 ★" : "正文"} · ${h.categories.map(c => cats[c].label).join("、")} · 得分 ${h.score}</div>${highlightDef(h.text, h.matches)}</div>`; return sh.map(renderHit).join("") + (sh.length > FOLD_LIMIT ? `<div class="fold-more-wrap"><button type="button" class="btn sm" data-expand-list="defs">展开其余 ${sh.length - FOLD_LIMIT} 条防御句 ↓</button></div>` : ""); })() : `<div class="none">没有句子达到防御性语言的计分阈值</div>`}
       ${f.llmHits.length ? `<div class="hint" style="margin-top:12px">大模型独立判定的防御句：</div>` + f.llmHits.map(h => `<div class="sent"><div class="t">${esc(h.category)}</div>${esc(h.text)}</div>`).join("") : ""}</div>` : ""}
     ${d ? `<div class="pane" data-p="pairs">${d.pairs.length ? d.pairs.map(([s, a, src, b], idx) => `<div class="pair"${idx >= FOLD_LIMIT ? ' data-folded="pairs" hidden' : ""}><span class="s">${pct(s, 0)}</span> · 来源 ${esc(src)}<br>本文：${esc(a)}<br>来源：${esc(b)}</div>`).join("") + (d.pairs.length > FOLD_LIMIT ? `<div class="fold-more-wrap"><button type="button" class="btn sm" data-expand-list="pairs">展开其余 ${d.pairs.length - FOLD_LIMIT} 条相似句 ↓</button></div>` : "") : `<div class="none">没有相似句</div>`}</div>
       <div class="pane" data-p="full"><div class="legend"><span><i style="background:rgba(255,60,142,.6)"></i>逐字重复</span><span><i style="background:rgba(255,176,0,.55)"></i>改写相似</span><span><i style="background:rgba(143,92,255,.5)"></i>赛题原文</span></div><div class="fulltext">${highlightDup(doc.text, d.spans)}</div></div>` : ""}
@@ -709,7 +714,7 @@ function showResults(r) {
   });
 window.dispatchEvent(new CustomEvent("papersim:results", { detail: { runId: r.fromHistory || r.runTime, fromHistory: !!r.fromHistory } }));
   
-$("#results").scrollIntoView({ behavior: scrollMode() });
+requestAnimationFrame(() => $("#results").scrollIntoView({ behavior: "instant", block: "start" }));
 }
 async function copy(t) {
   try { await navigator.clipboard.writeText(t); }
@@ -769,6 +774,7 @@ function pdfBlocks(r) {
     }
     if (f) {
       blocks.push({ text: `防御性语言率 ${pct(f.rate)}；摘要 ${pct(f.summary)}；正文 ${pct(f.body)}；强度 ${f.intensity.toFixed(2)} 分/千词；大模型复核 ${pct(f.llmRate)}` });
+      blocks.push({text:"各类词语出现的句子占比，含未达到防御率计分阈值的句子"});
       Object.entries(f.byCategory).forEach(([key, rate]) => blocks.push({ text: `${r.lex.categories[key].label}：${pct(rate)}` }));
     }
     if (f?.reviewError) blocks.push({ text: "防御句复核未完成：" + f.reviewError });
@@ -894,3 +900,5 @@ window.addEventListener("papersim:prompt-updated", async e => {
 });
 renderHistory();
 
+
+setupDesk(list => addFiles("papers", list));

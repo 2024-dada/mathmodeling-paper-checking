@@ -1,5 +1,5 @@
 ﻿// chat.js — AI 流式丝滑对话与提示词进一步优化（支持按检测记录持久化、推理思考折叠与本地转发）
-import { net, authHeaders, fetchChatCompatible } from './engine.js?v=review14';
+import { net, authHeaders, fetchChatCompatible } from './engine.js?v=desk1';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
